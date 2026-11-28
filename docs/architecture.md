@@ -132,7 +132,7 @@ presentational, pure from props → safe against hydration mismatches):
 | `PortfolioAllocation` | 60/40 split bar, two share cards, 7-day chart. No liquidation button — that exit lives in `LockedGoalCard` | left column (desktop, full card) **and** the "Portofolio" tab (`bare`) |
 | `SavingsProjection` | daily-deposit slider + 1/3/5-year estimate | right column (desktop, full card) **and** the "Proyeksi" tab (`bare`) |
 | `AnalyticsTabs` | 2-tab mobile-only widget | mobile only (`lg:hidden`) |
-| `QuickTransactions` | preset action chips + `QUICK_PRESETS`; each chip previews the round-up (`+Rp… ditabung`) and is disabled when the same three guards as `commitSavings()` fail (zero round-up, daily cap, wallet). `onSave` returns `boolean`, and a framer-motion pill (`aria-live`) confirms `+Rp… ditabung · XP +…` after a real commit | "Scan" tab only (label "Bayar") — already removed from the Beranda feed |
+| `QuickTransactions` | preset action chips + `QUICK_PRESETS`; a header badge shows "Sisa limit hari ini: Rp…", and a chip blocked by the cap explains why ("Melebihi sisa limit (Rp…)"). Each chip previews the round-up (`+Rp… ditabung`) and is disabled when the same three guards as `commitSavings()` fail (zero round-up, daily cap, wallet). `onSave` returns `boolean`, and a framer-motion pill (`aria-live`) confirms `+Rp… ditabung · XP +…` after a real commit | "Scan" tab only (label "Bayar") — already removed from the Beranda feed |
 | `DailyMissions` | 3 daily quests + `QuestRow` (optional `onNavigate` prop turns unfinished rows into "Buka Scan"/"Sapa Aseta" action buttons) | Beranda right column (`hidden lg:block`) **and** the "Evolusi" tab (`lg:hidden`) |
 | `DailyLimit` | progress, remaining quota, daily-limit input | right column (full on desktop · accordion on mobile) |
 | `GrowthChart` | SVG line chart (Catmull-Rom curve, relative domain + 18% headroom, `viewBox` 320×104 + `preserveAspectRatio="xMidYMid meet"`, axis labels in HTML, **data points are tappable** → detail card with amount + change %) | used by `PortfolioAllocation` (desktop + mobile "Portofolio" tab, so 2 instances are live at once → gradient `id` via `useId()`) |
@@ -226,7 +226,10 @@ Buttons keep the `min-h-11 sm:min-h-0` touch-target standard and carry a full
 Grid `grid grid-cols-1 items-start gap-6 lg:grid-cols-12`. The "Misi Hari Ini"
 card is injected through a **`missions?: ReactNode` slot** from
 `app/dashboard/page.tsx` wrapped in `lg:hidden`, which keeps this view purely
-presentational — it never touches state and only shows quests on mobile:
+presentational — it never touches state and only shows quests on mobile. The
+preview slider receives `currentLevel` from the dashboard balance and starts
+there; it only diverges once the user moves the slider (`previewLevel` state).
+The walkthrough uses the `±4,2%` symbol.
 
 | | Mobile | Desktop `lg:` |
 |---|---|---|
@@ -267,7 +270,9 @@ Note: `depositDone` is **not stored** — it is derived at render time from
 
 `id` (string from `Date.now()`), `merchantName`, `originalAmount`,
 `roundedAmount` (= original + roundUp), `savingsAmount` (= roundUp),
-`timestamp` (ISO), `date` (`toLocaleDateString('id-ID')`).
+`timestamp` (ISO), `date` (`toLocaleDateString('id-ID')`). The Riwayat row
+appends a local `HH:mm` derived from `timestamp`; entries with an unparseable
+timestamp fall back to `date` alone.
 
 ### localStorage keys
 
@@ -409,11 +414,11 @@ Every mascot tap in the dashboard also spawns a floating "+50 XP" particle
   `min-h-11` and pads the row with
   `pb-[max(0.375rem,env(safe-area-inset-bottom))]`; every tab `main` reserves
   `pb-24` so the last card clears the nav on tall 6.7-inch phones.
-- The "Batas Harian" input uses `type="text" inputMode="numeric"`,
-  `maxLength={DAILY_CAP_MAX_DIGITS}` (8 digits = `MAX_DAILY_CAP`) plus non-digit
-  filtering and `clampDailyCap()`. Browsers ignore `maxLength` on
-  `type="number"`, which is exactly why `text` was chosen so the limit actually
-  holds.
+- The "Batas Harian" input uses `type="text" inputMode="numeric"`, non-digit
+  filtering and `clampDailyCap()`. Its displayed value is grouped with
+  Indonesian separators (`20.000`), so `maxLength` uses the formatted length of
+  `MAX_DAILY_CAP` (10 chars) while the parent state stays a clean number.
+  Browsers ignore `maxLength` on `type="number"`, which is why `text` was chosen.
 - Sliders (`input[type=range]`) use `h-11 sm:h-5` so their hit area is
   adequate on touch screens.
 - Primary action buttons use `transition-all duration-200 active:scale-95`; cards

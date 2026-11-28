@@ -123,9 +123,14 @@ export default function QuickTransactions({
     <section
       className={`relative flex w-full min-w-0 max-w-full flex-col rounded-2xl border border-line bg-white p-4 sm:p-5 card-elevate ${className}`}
     >
-      <div className="mb-3">
-        <h2 className="text-base font-bold text-forest">{title}</h2>
-        <p className="text-xs text-muted">{subtitle}</p>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-base font-bold text-forest">{title}</h2>
+          <p className="text-xs text-muted">{subtitle}</p>
+        </div>
+        <span className="shrink-0 rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-brand">
+          Sisa limit hari ini: Rp{formatRupiah(Math.max(0, dailyCap - todaySavings))}
+        </span>
       </div>
 
       {/* Reserved slot: the confirmation pill appears here without shifting the
@@ -156,16 +161,25 @@ export default function QuickTransactions({
           const total = preset.amount + roundUp;
           // Mirror the guards in `commitSavings()` so the UI never offers an
           // action the dashboard would reject with an error toast.
-          const remainingToday = dailyCap - todaySavings;
+          const remainingToday = Math.max(0, dailyCap - todaySavings);
           const blockedReason =
             roundUp <= 0
               ? 'Nominal sudah kelipatan Rp5.000, tidak ada receh.'
               : roundUp > remainingToday
-                ? `Batas harian Rp${formatRupiah(dailyCap)} sudah tercapai.`
+                ? `Melebihi sisa limit (Rp${formatRupiah(remainingToday)}).`
                 : roundUp > walletBalance
                   ? 'Saldo dompet tidak cukup untuk menutup round-up ini.'
                   : null;
           const blocked = blockedReason !== null;
+          // Short, visible explanation; the full sentence stays in aria-label/title.
+          const blockedLabel =
+            roundUp <= 0
+              ? 'Sudah kelipatan Rp5.000'
+              : roundUp > remainingToday
+                ? `Melebihi sisa limit (Rp${formatRupiah(remainingToday)})`
+                : roundUp > walletBalance
+                  ? 'Saldo dompet kurang'
+                  : 'Belum bisa ditabung';
           const summary = `Belanja Rp${formatRupiah(preset.amount)}, total bayar Rp${formatRupiah(
             total
           )}, receh ditabung Rp${formatRupiah(roundUp)}.`;
@@ -192,7 +206,7 @@ export default function QuickTransactions({
                   >
                     <Coins className="h-2.5 w-2.5 shrink-0" aria-hidden />
                     <span className="truncate">
-                      {blocked ? 'Belum bisa ditabung' : `+Rp${formatRupiah(roundUp)} ditabung`}
+                      {blocked ? blockedLabel : `+Rp${formatRupiah(roundUp)} ditabung`}
                     </span>
                   </p>
                 </div>

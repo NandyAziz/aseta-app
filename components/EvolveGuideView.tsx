@@ -7,7 +7,8 @@ import { MAX_LEVEL, mascotInfoForLevel, cumulativeXpForLevel } from '@/utils/ase
 import { MascotStage } from '@/components/MascotAura';
 
 /**
- * Interactive evolution preview (Level 1 → 10).
+ * Interactive evolution preview (Level 1 to 10), starting at the user's real
+ * level and following it until the slider is moved.
  *
  * All mascot data comes from `mascotInfoForLevel()` in `utils/aseta.ts`, so the
  * GIF, stage name, rank, and aura can never drift from the domain logic — the
@@ -33,7 +34,7 @@ const FEATURES = [
   {
     Icon: Wallet,
     title: 'Auto-Invest 60/40',
-    body: 'Setiap receh dipecah 60% ke Emas Digital dan 40% ke Reksadana Pasar Uang, lalu tumbuh +/-4,2% per tahun.',
+    body: 'Setiap receh dipecah 60% ke Emas Digital dan 40% ke Reksadana Pasar Uang, lalu tumbuh ±4,2% per tahun.',
   },
   {
     Icon: Sparkles,
@@ -53,8 +54,18 @@ const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
  * Slider card + mascot stage. `className` is used by the caller to set the
  * column width inside the dashboard grid.
  */
-function LevelShowcase({ className = '' }: { className?: string }) {
-  const [level, setLevel] = useState(1);
+function LevelShowcase({
+  currentLevel,
+  className = '',
+}: {
+  /** The user's real mascot level — the preview starts here. */
+  currentLevel: number;
+  className?: string;
+}) {
+  // `null` means "follow the live level". A preview is stored only after the
+  // user moves the slider, so no effect (and no hydration mismatch) is needed.
+  const [previewLevel, setPreviewLevel] = useState<number | null>(null);
+  const level = previewLevel ?? Math.min(MAX_LEVEL, Math.max(1, currentLevel));
 
   // One call → GIF + stage name + rank at once, guaranteed consistent.
   const info = mascotInfoForLevel(level);
@@ -84,7 +95,7 @@ function LevelShowcase({ className = '' }: { className?: string }) {
           max={10}
           step={1}
           value={level}
-          onChange={e => setLevel(Number(e.target.value))}
+          onChange={e => setPreviewLevel(Number(e.target.value))}
           aria-label="Geser untuk melihat evolusi maskot"
           aria-valuetext={`Level ${level}, ${info.name}, ${info.title}`}
           className="h-11 w-full cursor-pointer accent-brand sm:h-5 touch-target"
@@ -99,7 +110,7 @@ function LevelShowcase({ className = '' }: { className?: string }) {
               <button
                 key={n}
                 type="button"
-                onClick={() => setLevel(n)}
+                onClick={() => setPreviewLevel(n)}
                 aria-label={`Lihat level ${n}`}
                 aria-current={active}
                 className={`flex-shrink-0 min-w-[36px] min-h-11 rounded-lg text-[10px] font-semibold tabular-nums transition-all duration-200 btn-press focus-visible-ring sm:min-h-0 ${
@@ -196,7 +207,14 @@ function LevelShowcase({ className = '' }: { className?: string }) {
  * right below the evolution card. On desktop missions already show in the right
  * Beranda feed column, so this slot is hidden on purpose to avoid duplication.
  */
-export default function EvolveGuideView({ missions }: { missions?: ReactNode }) {
+export default function EvolveGuideView({
+  missions,
+  currentLevel = 1,
+}: {
+  missions?: ReactNode;
+  /** Current mascot level from the dashboard balance. */
+  currentLevel?: number;
+}) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pb-24 pt-4 md:px-5 md:pb-4">
       <div className="mb-4 lg:mb-3">
@@ -210,7 +228,7 @@ export default function EvolveGuideView({ missions }: { missions?: ReactNode }) 
 
       <div className="grid flex-1 grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Left column (desktop): mascot evolution status & progress. */}
-        <LevelShowcase className="lg:col-span-5" />
+        <LevelShowcase currentLevel={currentLevel} className="lg:col-span-5" />
 
         {/* Daily missions — MOBILE ONLY (`lg:hidden`), right below the evolution
             card per document order. On desktop this card already shows in the

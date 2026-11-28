@@ -120,6 +120,19 @@ function buildTransaction(tx: Omit<Transaction, 'id' | 'timestamp' | 'date'>): T
   };
 }
 
+/**
+ * History date label: date plus local HH:mm when the timestamp can be parsed.
+ * Old entries without a usable timestamp keep their original date string.
+ */
+function transactionWhen(tx: Transaction): string {
+  const ts = Date.parse(tx.timestamp);
+  if (Number.isNaN(ts)) return tx.date;
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${tx.date} · ${hh}:${mm}`;
+}
+
 // ============================================================
 // Synthetic sound effects (Web Audio API, no mp3 files) are centralized
 // in utils/sound.ts so they are not duplicated across pages.
@@ -1027,9 +1040,9 @@ export default function AsetaApp() {
   });
 
   return (
-    /* `w-full max-w-full overflow-x-hidden` sebagai pagar terakhir: konten
-       tab (mis. deretan Preset Belanja) tidak boleh melebarkan layar di HP. */
-    <div className="flex min-h-screen w-full max-w-full overflow-x-hidden bg-ivory text-forest antialiased">
+    /* `overflow-x-clip` contains wide tab content without creating a scroll
+       container, so the desktop sidebar's `position: sticky` keeps working. */
+    <div className="flex min-h-screen w-full max-w-full overflow-x-clip bg-ivory text-forest antialiased">
       {/* ===== Sidebar — Desktop (md+) ===== */}
       <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-y-auto border-r border-line bg-white md:flex">
         {/* Logo */}
@@ -1690,7 +1703,7 @@ export default function AsetaApp() {
                           {tx.merchantName}
                         </p>
                         <p className="text-xs tabular-nums text-muted">
-                          {tx.date} · Belanja Rp{formatRupiah(tx.originalAmount)}
+                          {transactionWhen(tx)} · Belanja Rp{formatRupiah(tx.originalAmount)}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
@@ -1717,6 +1730,7 @@ export default function AsetaApp() {
           tidak tampil dua kali. */}
       {activeTab === 'evolve' && (
         <EvolveGuideView
+          currentLevel={mascot.level}
           missions={
             <DailyMissions
               qrisDone={qrisDone}

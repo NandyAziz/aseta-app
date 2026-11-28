@@ -11,6 +11,9 @@ import { MAX_DAILY_CAP, clampDailyCap, formatRupiah } from '@/utils/aseta';
  * `type="text" inputMode="numeric"` so the limit actually works.
  */
 const DAILY_CAP_MAX_DIGITS = String(MAX_DAILY_CAP).length;
+/** The grouped value ("10.000.000") is longer than its digits — maxLength must
+ *  allow the separators or the last digits could never be typed. */
+const DAILY_CAP_DISPLAY_MAX_LENGTH = formatRupiah(MAX_DAILY_CAP).length;
 
 /**
  * "Batas Harian" card.
@@ -21,8 +24,8 @@ const DAILY_CAP_MAX_DIGITS = String(MAX_DAILY_CAP).length;
  * DESKTOP: always fully open, because there is no vertical space pressure.
  *
  * Input validation: digits only, max 8 digits, then clamped to
- * `[0, MAX_DAILY_CAP]` by `clampDailyCap` — the amount never overflows past
- * the card boundary.
+ * `[0, MAX_DAILY_CAP]` by `clampDailyCap`. The visible value is grouped with
+ * Indonesian separators while the parent keeps a clean numeric draft.
  */
 export default function DailyLimit({
   today,
@@ -136,11 +139,11 @@ export default function DailyLimit({
               <input
                 type="text"
                 inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={DAILY_CAP_MAX_DIGITS}
+                pattern="[0-9.]*"
+                maxLength={DAILY_CAP_DISPLAY_MAX_LENGTH}
                 aria-label="Nominal batas harian"
                 aria-describedby={`${panelId}-hint`}
-                value={draft}
+                value={draft.toLocaleString('id-ID')}
                 onChange={event => handleDraftChange(event.target.value)}
                 className="min-h-11 w-full rounded-xl border border-line bg-white py-2.5 pl-9 pr-3 text-sm tabular-nums text-forest input-focus"
               />

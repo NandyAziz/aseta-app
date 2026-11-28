@@ -62,7 +62,7 @@ export default function TotalAssetsSummary({
           flattens it back to the compact desktop style. These rows are static —
           no hover state, no elevation. */}
       <ul className="mt-2 flex flex-col gap-2 border-t border-line/70 pt-2 lg:mt-1.5 lg:gap-1 lg:pt-1.5">
-        <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2.5 sm:flex-nowrap lg:rounded-none lg:bg-transparent lg:p-0">
+        <li className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white/70 px-3 py-2.5 sm:flex-nowrap lg:rounded-none lg:bg-transparent lg:p-0">
           <span className="flex min-w-24 items-center gap-3 text-sm font-medium text-forest sm:min-w-0 lg:gap-2 lg:text-xs lg:text-muted">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 lg:h-6 lg:w-6 lg:rounded-md touch-target">
               <TrendingUp className="h-4.5 w-4.5 text-brand lg:h-3.5 lg:w-3.5" aria-hidden />
@@ -73,7 +73,7 @@ export default function TotalAssetsSummary({
             +Rp{invested.toLocaleString('id-ID')}
           </span>
         </li>
-        <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2.5 sm:flex-nowrap lg:rounded-none lg:bg-transparent lg:p-0">
+        <li className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white/70 px-3 py-2.5 sm:flex-nowrap lg:rounded-none lg:bg-transparent lg:p-0">
           <span className="flex min-w-24 items-center gap-3 text-sm font-medium text-forest sm:min-w-0 lg:gap-2 lg:text-xs lg:text-muted">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sage/15 lg:h-6 lg:w-6 lg:rounded-md touch-target">
               <Wallet className="h-4.5 w-4.5 text-sage lg:h-3.5 lg:w-3.5" aria-hidden />
@@ -84,7 +84,7 @@ export default function TotalAssetsSummary({
             Rp{wallet.toLocaleString('id-ID')}
           </span>
         </li>
-        <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2.5 sm:flex-nowrap lg:rounded-none lg:bg-transparent lg:p-0">
+        <li className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-white/70 px-3 py-2.5 sm:flex-nowrap lg:rounded-none lg:bg-transparent lg:p-0">
           <span className="flex min-w-24 items-center gap-3 text-sm font-medium text-forest sm:min-w-0 lg:gap-2 lg:text-xs lg:text-muted">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold-50 lg:h-6 lg:w-6 lg:rounded-md touch-target">
               <Sparkles className="h-4.5 w-4.5 text-gold-600 lg:h-3.5 lg:w-3.5" aria-hidden />
