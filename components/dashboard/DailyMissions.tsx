@@ -30,7 +30,7 @@ function QuestRow({
   action?: { label: string; hint: string; onClick: () => void };
 }) {
   return (
-    <li className="flex items-center gap-3 rounded-xl border border-line bg-white p-3 card-elevate transition-all duration-200">
+    <li className="flex items-center gap-3 rounded-xl border border-transparent bg-slate-50/80 p-3 transition-colors duration-200 hover:bg-slate-100/80 lg:gap-2 lg:p-2.5">
       <span className="text-lg leading-none shrink-0" aria-hidden>
         {emoji}
       </span>
@@ -103,13 +103,13 @@ export default function DailyMissions({
 }) {
   return (
     <section
-      className={`flex flex-col rounded-2xl border border-line bg-white p-4 sm:p-5 card-elevate ${className}`}
+      className={`flex flex-col rounded-2xl border border-line bg-white p-4 sm:p-5 lg:p-4 card-elevate ${className}`}
     >
-      <div className="mb-3">
+      <div className="mb-3 lg:mb-2">
         <h2 className="text-base font-bold text-forest">Misi Hari Ini</h2>
         <p className="text-xs text-muted">Selesaikan misi, klaim XP untuk maskotmu</p>
       </div>
-      <ul className="space-y-2">
+      <ul className="space-y-2 lg:space-y-1.5">
         <QuestRow
           emoji="☕"
           title="Lakukan 1x Pembulatan QRIS"

@@ -188,6 +188,47 @@ export function getMascotLevel(balance: number): MascotInfo {
   return mascotInfoForLevel(level);
 }
 
+// ============================================================
+// Locked savings goal ("Kantong Tujuan") — one named target the user protects
+// from impulse spending. Progress is derived from the round-up balance; no
+// money is moved and nothing is locked outside the simulation.
+// ============================================================
+
+/** Default pocket — a realistic research-driven target (phone screen repair). */
+export const DEFAULT_GOAL_NAME = 'Perbaikan LCD HP';
+export const DEFAULT_GOAL_TARGET = 350_000;
+/** Editable target range, so the input and the progress bar stay sane. */
+export const MIN_GOAL_TARGET = 10_000;
+export const MAX_GOAL_TARGET = 100_000_000;
+/** Max length of a user-typed goal name (the card uses it as `maxLength`). */
+export const MAX_GOAL_NAME_LENGTH = 40;
+
+export function clampGoalTarget(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_GOAL_TARGET;
+  return Math.min(MAX_GOAL_TARGET, Math.max(MIN_GOAL_TARGET, Math.floor(value)));
+}
+
+export interface GoalProgress {
+  /** Collected amount, capped at the target so the bar never passes 100%. */
+  saved: number;
+  /** Missing amount (0 once the target is reached). */
+  remaining: number;
+  percent: number;
+  reached: boolean;
+}
+
+export function goalProgress(collected: number, target: number): GoalProgress {
+  const safeTarget = Math.max(1, Math.floor(target) || 1);
+  const safeCollected = Math.max(0, Math.floor(collected) || 0);
+  const saved = Math.min(safeCollected, safeTarget);
+  return {
+    saved,
+    remaining: Math.max(0, safeTarget - safeCollected),
+    percent: Math.min(100, Math.max(0, (saved / safeTarget) * 100)),
+    reached: safeCollected >= safeTarget,
+  };
+}
+
 export function getXpProgress(balance: number): { current: number; next: number; percent: number } {
   const safe = Math.max(0, Math.floor(balance) || 0);
   const { level } = getMascotLevel(safe);

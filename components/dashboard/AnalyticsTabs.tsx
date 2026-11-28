@@ -27,7 +27,6 @@ export default function AnalyticsTabs({
   reksaValue,
   goldGrams,
   growthSeries,
-  onLiquidate,
   highlight = false,
   className = '',
 }: {
@@ -35,7 +34,6 @@ export default function AnalyticsTabs({
   reksaValue: number;
   goldGrams: number;
   growthSeries: number[];
-  onLiquidate: () => void;
   highlight?: boolean;
   className?: string;
 }) {
@@ -86,7 +84,6 @@ export default function AnalyticsTabs({
             reksaValue={reksaValue}
             goldGrams={goldGrams}
             growthSeries={growthSeries}
-            onLiquidate={onLiquidate}
           />
         ) : (
           <SavingsProjection bare />

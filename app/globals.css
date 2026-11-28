@@ -189,6 +189,26 @@
   }
 }
 
+/* Soft radial backdrop behind the mascot stage. Theme tokens keep the tint
+   consistent with the brand palette, and color-mix avoids hard-coded hex. */
+.mascot-stage-glow {
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--color-brand) 7%, transparent) 0%,
+    color-mix(in srgb, var(--color-gold) 6%, transparent) 48%,
+    transparent 72%
+  );
+}
+
+/* XP progress: subtly recessed track + a calm brand-to-sage fill. */
+.xp-track {
+  background: color-mix(in srgb, var(--color-line) 65%, white);
+  box-shadow: inset 0 1px 1px rgb(15 23 42 / 0.05);
+}
+.xp-fill {
+  background: linear-gradient(90deg, var(--color-brand), color-mix(in srgb, var(--color-brand) 65%, var(--color-sage)));
+}
+
 /* Button press feedback - universal active:scale-95 */
 .btn-press {
   transition: transform 120ms ease-out, background-color 150ms ease-out, box-shadow 150ms ease-out, border-color 150ms ease-out;

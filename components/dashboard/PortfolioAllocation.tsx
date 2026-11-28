@@ -3,7 +3,8 @@ import GrowthChart from './GrowthChart';
 
 /**
  * Contents of "Alokasi Portofolio": the 60/40 split bar, the two share cards,
- * the 7-day chart, and the asset-liquidation button.
+ * and the 7-day chart. Asset liquidation is deliberately not offered here —
+ * it lives behind the locked goal pocket's "Cairkan Dana" flow instead.
  *
  * Designed for TWO contexts without duplicating its contents:
  * - as a complete card (desktop, left column) → `bare` unset;
@@ -19,7 +20,6 @@ export default function PortfolioAllocation({
   reksaValue,
   goldGrams,
   growthSeries,
-  onLiquidate,
   bare = false,
   highlight = false,
 }: {
@@ -27,19 +27,18 @@ export default function PortfolioAllocation({
   reksaValue: number;
   goldGrams: number;
   growthSeries: number[];
-  onLiquidate: () => void;
   bare?: boolean;
   highlight?: boolean;
 }) {
   const shellClass = bare
     ? ''
-    : 'rounded-2xl border border-line bg-white p-5 card-elevate';
+    : 'rounded-2xl border border-line bg-white p-4 sm:p-5 lg:p-4 card-elevate';
   const ringClass = highlight ? 'relative z-50 ring-4 ring-emerald-400 ring-offset-2' : '';
 
   return (
     <section data-tour="portfolio" className={`flex flex-col ${shellClass} ${ringClass}`}>
       {!bare && (
-        <div className="mb-3">
+        <div className="mb-3 lg:mb-2">
           <h2 className="text-base font-bold text-forest">Alokasi Portofolio</h2>
           <p className="text-xs text-muted">Pembagian otomatis dari total asetmu</p>
         </div>
@@ -56,7 +55,7 @@ export default function PortfolioAllocation({
         <div className="h-full flex-1 bg-emerald-500" />
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2 lg:mt-2.5">
         <div className="rounded-xl border border-gold-200 bg-gold-50/60 p-3 card-elevate transition-all duration-200">
           <p className="text-xs font-bold text-gold-700">Emas Digital · 60%</p>
           <p className="mt-0.5 text-base font-black tabular-nums wrap-break-word text-forest transition-colors duration-300">
@@ -73,8 +72,8 @@ export default function PortfolioAllocation({
         </div>
       </div>
 
-      {/* Grafik pertumbuhan 7 hari */}
-      <div className="mt-4 rounded-xl bg-ivory/60 p-3 card-elevate transition-all duration-200">
+      {/* Seven-day growth chart */}
+      <div className="mt-4 rounded-xl bg-ivory/60 p-3 card-elevate transition-all duration-200 lg:mt-3">
         <div className="mb-1 flex items-center justify-between">
           <p className="text-xs font-bold uppercase tracking-wide text-muted">
             Pertumbuhan Aset
@@ -84,17 +83,6 @@ export default function PortfolioAllocation({
         <GrowthChart series={growthSeries} />
       </div>
 
-      {/* Pencairan aset: tombol disimpan di bawah konten agar posisinya sama
-          di kartu utuh maupun di dalam tab (tanpa header terpisah). */}
-      <div className={`flex ${bare ? 'mt-3' : 'mt-4'} justify-end`}>
-        <button
-          type="button"
-          onClick={onLiquidate}
-          className="min-h-11 shrink-0 rounded-xl border border-line bg-white px-3.5 py-2 text-xs font-semibold text-forest btn-press hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-brand focus-visible-ring"
-        >
-          Cairkan Aset
-        </button>
-      </div>
     </section>
   );
 }

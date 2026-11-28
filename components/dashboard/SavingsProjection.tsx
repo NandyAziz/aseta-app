@@ -65,13 +65,13 @@ export default function SavingsProjection({
 
   const shellClass = bare
     ? ''
-    : 'flex h-full min-w-0 flex-col rounded-2xl border border-line bg-white p-5 card-elevate';
+    : 'flex h-full min-w-0 flex-col rounded-2xl border border-line bg-white p-4 sm:p-5 lg:p-4 card-elevate';
 
   return (
     <section className={`${shellClass} ${className}`}>
       {!bare && (
         /* Header: brand→brand-dark gradient icon + return pill. */
-        <div className="mb-3 flex items-center gap-3">
+        <div className="mb-3 flex items-center gap-3 lg:mb-2">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-brand to-brand-dark p-2.5 text-white shadow-sm shadow-brand/20 touch-target">
             <TrendingUp className="h-4.5 w-4.5" aria-hidden />
           </span>
@@ -83,10 +83,10 @@ export default function SavingsProjection({
       )}
 
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <label htmlFor="proyeksi-harian" className="text-xs font-bold uppercase tracking-wider text-muted">
+        <label htmlFor="proyeksi-harian" className="min-w-0 text-xs font-bold uppercase tracking-wider text-muted">
           Setoran harian
         </label>
-        <span className="flex items-center gap-2">
+        <span className="flex shrink-0 items-center gap-2">
           {!bare && (
             <span className="rounded-full border border-emerald-200/50 bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 shrink-0">
               +4,2% p.a
@@ -116,14 +116,14 @@ export default function SavingsProjection({
       {/* Grid 1/2/3 kolom: kartu ini pernah berada di sidebar-feed Beranda
           (`lg:col-span-5`, kolom sempit) DAN di tab "Proyeksi" AnalyticsTabs,
           jadi padding/gap sengaja rapat agar nominal panjang tetap muat. */}
-      <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:mt-2.5 lg:grid-cols-3">
         {PROJECTION_HORIZONS.map(years => {
           const total = projectSavings(daily, years);
           const gain = Math.max(0, total - projectContribution(daily, years));
           return (
             <li
               key={years}
-              className="flex min-w-0 flex-col items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50/60 px-2 py-2.5 card-elevate transition-all duration-200"
+              className="flex min-w-0 flex-col items-center justify-center rounded-xl border border-emerald-100 bg-emerald-50/60 px-2 py-2.5 card-elevate transition-all duration-200 lg:py-2"
             >
               <p className="text-[10px] font-bold uppercase tracking-wide text-muted">{years} Tahun</p>
               {/* Nominal terburuk = "Rp101.543.888" (13 karakter) saat setoran

@@ -1,7 +1,7 @@
 import { Sparkles, TrendingUp, Wallet } from 'lucide-react';
 
 /**
- * "Total Aset Saya" block — a three-row breakdown plus the primary figure.
+ * "Total Tabungan & Aset" block — a three-row breakdown plus the primary figure.
  *
  * Permanently lives inside the mascot hero card (not a separate card) so the
  * information hierarchy stays mascot → assets.
@@ -19,17 +19,20 @@ import { Sparkles, TrendingUp, Wallet } from 'lucide-react';
  *   static rows carry NO hover state — hover implies an affordance, and these
  *   rows are not interactive.
  *
- * The header badge uses the exact same figure (`totalWealth`), so there is
- * no different number source between mobile and desktop.
+ * The primary figure is the portfolio balance (`totalSavings`), i.e. exactly the
+ * amount split 60/40 by `PortfolioAllocation`. The wallet is shown separately as
+ * the source of transactions. The mobile header badge reads the same figure, so
+ * there is no different number source between mobile and desktop.
  */
 export default function TotalAssetsSummary({
-  totalWealth,
+  totalSavings,
   monthlyReturn,
   invested,
   wallet,
   today,
 }: {
-  totalWealth: number;
+  /** Savings invested in the portfolio — the same figure used by the 60/40 split. */
+  totalSavings: number;
   monthlyReturn: number;
   invested: number;
   wallet: number;
@@ -37,57 +40,58 @@ export default function TotalAssetsSummary({
 }) {
   // A single formatting pass is used for both the header badge and the hero
   // card so the figures on mobile and desktop can never differ.
-  const totalLabel = `Rp${totalWealth.toLocaleString('id-ID')}`;
+  const totalLabel = `Rp${totalSavings.toLocaleString('id-ID')}`;
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-ivory/60 p-3 lg:gap-2 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
-      {/* Nominal utama — desktop saja (mobile: badge header). */}
+    <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-ivory/60 p-3 lg:gap-1.5 lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0">
+      {/* Primary figure — desktop only (mobile: header badge). */}
       <div className="hidden lg:block">
-        <p className="text-center text-xs font-medium text-muted">Total Aset Saya</p>
-        <p className="text-center text-xl font-black tabular-nums whitespace-nowrap text-forest sm:text-2xl lg:text-4xl transition-colors duration-300">
+        <p className="text-center text-xs font-medium text-muted">Total Tabungan &amp; Aset</p>
+        <p className="text-center text-xl font-black tabular-nums whitespace-nowrap text-forest sm:text-2xl lg:text-3xl transition-colors duration-300">
           {totalLabel}
         </p>
       </div>
 
-      {/* Imbal hasil bulanan — tampil di kedua breakpoint. */}
+      {/* Monthly return — visible at every breakpoint. */}
       <p className="text-center text-[11px] font-medium text-muted lg:text-[11px] transition-colors duration-300">
         +Rp{monthlyReturn.toLocaleString('id-ID')} (+4,2% p.a) bulan ini
       </p>
 
-      {/* Breakdown: Tabungan · Saldo Dompet · Hari Ini. Mobile memakai baris
-          kartu putih dengan ikon lebih besar; `lg:` mengembalikan baris
-          polos versi desktop. Baris ini statis — tanpa hover, tanpa elevasi. */}
-      <ul className="mt-2 flex flex-col gap-2 border-t border-line/70 pt-2 lg:mt-2 lg:gap-1.5 lg:pt-2">
-        <li className="flex items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2.5 lg:rounded-none lg:bg-transparent lg:p-0">
-          <span className="flex min-w-0 items-center gap-3 text-sm font-medium text-forest lg:gap-2 lg:text-xs lg:text-muted">
+      {/* Breakdown: Tabungan · Saldo Dompet · Hari Ini. Mobile uses white rows
+          with larger icons; from `sm:` each row stays on one line, and `lg:`
+          flattens it back to the compact desktop style. These rows are static —
+          no hover state, no elevation. */}
+      <ul className="mt-2 flex flex-col gap-2 border-t border-line/70 pt-2 lg:mt-1.5 lg:gap-1 lg:pt-1.5">
+        <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2.5 sm:flex-nowrap lg:rounded-none lg:bg-transparent lg:p-0">
+          <span className="flex min-w-24 items-center gap-3 text-sm font-medium text-forest sm:min-w-0 lg:gap-2 lg:text-xs lg:text-muted">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 lg:h-6 lg:w-6 lg:rounded-md touch-target">
               <TrendingUp className="h-4.5 w-4.5 text-brand lg:h-3.5 lg:w-3.5" aria-hidden />
             </span>
             <span className="truncate">Tabungan</span>
           </span>
-          <span className="shrink-0 text-sm font-bold tabular-nums text-forest lg:text-xs lg:font-semibold lg:text-muted transition-colors duration-300">
+          <span className="ml-auto shrink-0 text-sm font-bold tabular-nums text-forest lg:text-xs lg:font-semibold lg:text-muted transition-colors duration-300">
             +Rp{invested.toLocaleString('id-ID')}
           </span>
         </li>
-        <li className="flex items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2.5 lg:rounded-none lg:bg-transparent lg:p-0">
-          <span className="flex min-w-0 items-center gap-3 text-sm font-medium text-forest lg:gap-2 lg:text-xs lg:text-muted">
+        <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2.5 sm:flex-nowrap lg:rounded-none lg:bg-transparent lg:p-0">
+          <span className="flex min-w-24 items-center gap-3 text-sm font-medium text-forest sm:min-w-0 lg:gap-2 lg:text-xs lg:text-muted">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sage/15 lg:h-6 lg:w-6 lg:rounded-md touch-target">
               <Wallet className="h-4.5 w-4.5 text-sage lg:h-3.5 lg:w-3.5" aria-hidden />
             </span>
             <span className="truncate">Saldo Dompet</span>
           </span>
-          <span className="shrink-0 text-sm font-bold tabular-nums text-forest lg:text-xs lg:font-semibold lg:text-muted transition-colors duration-300">
+          <span className="ml-auto shrink-0 text-sm font-bold tabular-nums text-forest lg:text-xs lg:font-semibold lg:text-muted transition-colors duration-300">
             Rp{wallet.toLocaleString('id-ID')}
           </span>
         </li>
-        <li className="flex items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2.5 lg:rounded-none lg:bg-transparent lg:p-0">
-          <span className="flex min-w-0 items-center gap-3 text-sm font-medium text-forest lg:gap-2 lg:text-xs lg:text-muted">
+        <li className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/70 px-3 py-2.5 sm:flex-nowrap lg:rounded-none lg:bg-transparent lg:p-0">
+          <span className="flex min-w-24 items-center gap-3 text-sm font-medium text-forest sm:min-w-0 lg:gap-2 lg:text-xs lg:text-muted">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold-50 lg:h-6 lg:w-6 lg:rounded-md touch-target">
               <Sparkles className="h-4.5 w-4.5 text-gold-600 lg:h-3.5 lg:w-3.5" aria-hidden />
             </span>
             <span className="truncate">Hari Ini</span>
           </span>
-          <span className="shrink-0 text-sm font-bold tabular-nums text-brand lg:text-xs lg:font-semibold transition-colors duration-300">
+          <span className="ml-auto shrink-0 text-sm font-bold tabular-nums text-brand lg:text-xs lg:font-semibold transition-colors duration-300">
             +Rp{today.toLocaleString('id-ID')}
           </span>
         </li>

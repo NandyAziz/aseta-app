@@ -99,3 +99,29 @@ simulation — no backend, no real money.
   particles, daily reset, toasts) must remain intact after a refactor.
 - Update `docs/architecture.md` / `PROJECT_STATE.md` whenever structure,
   constants, or layout change.
+
+## 6. Low-RAM / limited-context operating rules
+
+The dev machine has 8 GB of RAM and the model has a limited context window.
+Keep every session cheap and reversible.
+
+- **No new npm dependencies.** Use only what is already installed: Tailwind CSS
+  v4, `framer-motion`, `lucide-react`, and the optional `@splinetool/*` packages.
+  Adding a dependency (including a devDependency) requires explicit user
+  permission — see §8 of `.agents/rules/aseta-coding-standards.md`.
+- **Never read `app/dashboard/page.tsx` in full** (~90 KB / ~1,930 lines). Read it
+  per tab with an explicit `offset`/`limit`, or grep for the section first:
+  - Beranda → offset ~1
+  - Scan → offset ~1388
+  - Riwayat → offset ~1540
+  - Evolusi → offset ~1628
+
+  Read one tab at a time, and never re-read a region you already have in
+  context.
+- **Prefer editing separate files** inside `components/` or
+  `components/dashboard/` over growing `app/dashboard/page.tsx`. New
+  presentational UI belongs in its own component with pure props; the page keeps
+  state, handlers, and layout wiring only.
+- **Always run `npm run check` after every change** (typecheck + lint + build) and
+  confirm it passes with 0 errors and 0 warnings before reporting completion. A
+  change without a green `npm run check` is not done — see §5.

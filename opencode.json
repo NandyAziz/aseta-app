@@ -15,7 +15,8 @@
     "servers": {
       "playwright": {
         "type": "local",
-        "command": ["npx", "-y", "@playwright/mcp@latest", "--browser", "chromium"]
+        "command": ["npx", "-y", "@playwright/mcp@latest", "--browser", "chromium"],
+        "disabled": true
       }
     }
   }

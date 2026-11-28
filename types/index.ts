@@ -18,6 +18,17 @@ export interface QuestState {
   greetClaimed: boolean;
 }
 
+/**
+ * Locked savings goal ("Kantong Tujuan") — a single named target the user
+ * protects from impulse spending. `locked` only guards the simulation UI; no
+ * money is actually moved.
+ */
+export interface SavingsGoal {
+  name: string;
+  target: number;
+  locked: boolean;
+}
+
 export interface SavingsState {
   balance: number;
   dailyCap: number;
@@ -32,4 +43,6 @@ export interface SavingsState {
   quests: QuestState;
   // Snapshot of portfolio values (max 7 latest entries) for the growth chart
   growth: number[];
+  // Locked savings goal ("Kantong Tujuan") — persisted with the rest of the state
+  goal: SavingsGoal;
 }

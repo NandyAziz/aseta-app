@@ -65,7 +65,7 @@ function LevelShowcase({ className = '' }: { className?: string }) {
 
   return (
     <section
-      className={`flex h-full min-w-0 flex-col rounded-2xl border border-line bg-white p-5 sm:p-6 card-elevate ${className}`}
+      className={`flex h-full min-w-0 flex-col rounded-2xl border border-line bg-white p-5 sm:p-6 lg:p-4 card-elevate ${className}`}
     >
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h2 className="text-base font-bold text-forest">Perjalanan Evolusi</h2>
@@ -91,7 +91,7 @@ function LevelShowcase({ className = '' }: { className?: string }) {
         />
         {/* Tick mark — horizontally scrollable on mobile so buttons 1–10
             never overflow the card. On desktop they spread evenly. */}
-        <div className="mt-2 flex gap-1.5 overflow-x-auto scrollbar-hide px-1 pb-1 -mx-1">
+        <div className="mt-2 flex gap-1.5 overflow-x-auto scrollbar-hide px-1 pb-1">
           {LEVELS.map(n => {
             const active = n === level;
             const reached = n <= level;
@@ -198,8 +198,8 @@ function LevelShowcase({ className = '' }: { className?: string }) {
  */
 export default function EvolveGuideView({ missions }: { missions?: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pb-28 pt-6 sm:px-6 md:pb-10 lg:px-8">
-      <div className="mb-5">
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pb-24 pt-4 md:px-5 md:pb-4">
+      <div className="mb-4 lg:mb-3">
         <h1 className="text-lg font-black tracking-tight text-forest sm:text-xl">
           Evolusi &amp; Panduan
         </h1>

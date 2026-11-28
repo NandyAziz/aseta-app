@@ -59,7 +59,7 @@ export default function DailyLimit({
 
   return (
     <section
-      className={`flex flex-col rounded-2xl border border-line bg-white p-4 sm:p-5 card-elevate ${className}`}
+      className={`flex flex-col rounded-2xl border border-line bg-white p-4 sm:p-5 lg:p-4 card-elevate ${className}`}
     >
       {collapsible ? (
         <button
@@ -81,7 +81,7 @@ export default function DailyLimit({
           />
         </button>
       ) : (
-        <div className="mb-3">
+        <div className="mb-3 lg:mb-2">
           <h2 className="text-base font-bold text-forest">Batas Harian</h2>
           <p className="text-xs text-muted">Batas tabungan maksimal per hari</p>
         </div>
@@ -104,7 +104,7 @@ export default function DailyLimit({
       </div>
 
       {expanded && (
-        <div id={panelId} className="mt-4 flex flex-col gap-4">
+        <div id={panelId} className="mt-4 flex flex-col gap-4 lg:mt-3 lg:gap-3">
           <p className="truncate text-xs font-medium text-muted">
             Terpakai Rp{formatRupiah(today)} dari Rp{formatRupiah(cap)}
           </p>
@@ -112,7 +112,7 @@ export default function DailyLimit({
           {/* Remaining quota still savable today. Not decoration — the
               number is filled in real time. `truncate` keeps a long
               amount clipped neatly inside the card, never overflowing. */}
-          <div className="flex max-w-full items-center justify-between gap-2 overflow-hidden rounded-xl border border-emerald-100/60 bg-emerald-50/50 px-3.5 py-3 card-elevate">
+          <div className="flex max-w-full items-center justify-between gap-2 overflow-hidden rounded-xl border border-emerald-100/60 bg-emerald-50/50 px-3.5 py-3 card-elevate lg:py-2.5">
             <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-brand" aria-hidden />
               <span className="max-w-full truncate">Sisa Limit Tabungan</span>
@@ -126,17 +126,25 @@ export default function DailyLimit({
           </div>
 
           <div className="flex gap-2">
-            <input
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={DAILY_CAP_MAX_DIGITS}
-              aria-label="Nominal batas harian"
-              aria-describedby={`${panelId}-hint`}
-              value={draft}
-              onChange={event => handleDraftChange(event.target.value)}
-              className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-sm tabular-nums text-forest input-focus min-h-11"
-            />
+            <div className="relative min-w-0 flex-1">
+              <span
+                aria-hidden
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-muted"
+              >
+                Rp
+              </span>
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={DAILY_CAP_MAX_DIGITS}
+                aria-label="Nominal batas harian"
+                aria-describedby={`${panelId}-hint`}
+                value={draft}
+                onChange={event => handleDraftChange(event.target.value)}
+                className="min-h-11 w-full rounded-xl border border-line bg-white py-2.5 pl-9 pr-3 text-sm tabular-nums text-forest input-focus"
+              />
+            </div>
             <button
               type="button"
               onClick={onSave}

@@ -6,7 +6,7 @@ import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from
 import { CameraOff, HelpCircle, Home, QrCode, History, X, RotateCcw, Sparkles, Search, ChevronRight } from "lucide-react";
 import confetti from 'canvas-confetti';
 import jsQR from 'jsqr';
-import { calculateRoundUp, getMascotLevel, getXpProgress, formatRupiah, clampDailyCap, MAX_LEVEL, GREET_TAP_TARGET } from '@/utils/aseta';
+import { calculateRoundUp, getMascotLevel, getXpProgress, formatRupiah, clampDailyCap, clampGoalTarget, MAX_LEVEL, GREET_TAP_TARGET, DEFAULT_GOAL_NAME, DEFAULT_GOAL_TARGET, MAX_GOAL_NAME_LENGTH } from '@/utils/aseta';
 import { playTapSound, playCoinSound, playLevelUpSound, playLimitSound } from '@/utils/sound';
 import { parseQrPayload } from '@/utils/qris';
 import type { MascotExpression } from '@/utils/aseta';
@@ -15,12 +15,13 @@ import EvolveGuideView from '@/components/EvolveGuideView';
 import AnalyticsTabs from '@/components/dashboard/AnalyticsTabs';
 import DailyLimit from '@/components/dashboard/DailyLimit';
 import DailyMissions from '@/components/dashboard/DailyMissions';
+import LockedGoalCard from '@/components/dashboard/LockedGoalCard';
 import PortfolioAllocation from '@/components/dashboard/PortfolioAllocation';
 import QuickTransactions from '@/components/dashboard/QuickTransactions';
 import type { QuickPreset } from '@/components/dashboard/QuickTransactions';
 import SavingsProjection from '@/components/dashboard/SavingsProjection';
 import TotalAssetsSummary from '@/components/dashboard/TotalAssetsSummary';
-import type { Transaction, SavingsState } from '@/types';
+import type { Transaction, SavingsState, SavingsGoal } from '@/types';
 
 type TabId = 'home' | 'scan' | 'history' | 'evolve';
 
@@ -45,6 +46,13 @@ const INITIAL_STATE: SavingsState = {
     greetClaimed: false,
   },
   growth: [],
+  // Default locked pocket: a realistic target from the user research
+  // (phone screen repair) so the card never starts empty.
+  goal: {
+    name: DEFAULT_GOAL_NAME,
+    target: DEFAULT_GOAL_TARGET,
+    locked: true,
+  },
 };
 
 // Dynamic pet speech bubble lines — cycled when the mascot is tapped
@@ -174,6 +182,28 @@ function normalizeState(parsed: SavingsState): SavingsState {
     history: Array.isArray(parsed.history) ? parsed.history : [],
     streak: Math.max(0, Math.floor(num(parsed.streak, 0))),
     lastActiveDate: typeof parsed.lastActiveDate === 'string' ? parsed.lastActiveDate : '',
+    goal: normalizeGoal(parsed.goal),
+  };
+}
+
+/**
+ * Normalizes the persisted "Kantong Tujuan". Old saves (or a corrupt object)
+ * fall back to the default pocket instead of crashing the dashboard.
+ */
+function normalizeGoal(value: unknown): SavingsGoal {
+  const raw = (typeof value === 'object' && value !== null ? value : {}) as Partial<SavingsGoal>;
+  const name =
+    typeof raw.name === 'string' && raw.name.trim()
+      ? raw.name.trim().slice(0, MAX_GOAL_NAME_LENGTH)
+      : DEFAULT_GOAL_NAME;
+  const target =
+    typeof raw.target === 'number' && Number.isFinite(raw.target)
+      ? clampGoalTarget(raw.target)
+      : DEFAULT_GOAL_TARGET;
+  return {
+    name,
+    target,
+    locked: typeof raw.locked === 'boolean' ? raw.locked : true,
   };
 }
 
@@ -511,7 +541,7 @@ export default function AsetaApp() {
 
   // Note: the automatic scan/demo that added savings when the Scan tab was
   // opened has been REMOVED — all asset additions only happen when the user
-  // explicitly presses a button (preset / Simpan & Tabungkan).
+  // explicitly presses a button (preset / Bayar & Tabung).
 
   // Stop the camera when the component unmounts OR the user switches tabs —
   // without this the camera LED stays on after leaving the Scan tab.
@@ -621,12 +651,13 @@ export default function AsetaApp() {
     }
     return true;
   }
-  // Quick transaction presets — only called when the "Tabung" button is clicked.
-  function handleQuickSave(preset: QuickPreset) {
-    commitSavings(preset.merchant, preset.amount);
+  // Quick transaction presets — only called when the "Bayar" button is clicked.
+  // Returns the commit result so the card can show its own confirmation pill.
+  function handleQuickSave(preset: QuickPreset): boolean {
+    return commitSavings(preset.merchant, preset.amount);
   }
 
-  // Manual input (Scan tab) — only called by the "Simpan & Tabungkan" button.
+  // Manual input (Scan tab) — only called by the "Bayar & Tabung" button.
   function handleSave() {
     const amount = parseInt(amountInput, 10) || 0;
     if (amount <= 0) {
@@ -833,7 +864,7 @@ export default function AsetaApp() {
     showToast(`Misi selesai! +${xpReward} XP untuk Aseta 🎉`);
   }
 
-  // Pencairan aset: kurangi portofolio → tambah saldo dompet utama.
+  // Liquidation moves funds out of the portfolio and back into the wallet.
   function handleLiquidate() {
     const amount = parseInt(liquidateAmount, 10) || 0;
     const goldPart = Math.round(state.balance * 0.6);
@@ -862,8 +893,8 @@ export default function AsetaApp() {
     setLiquidateAmount('');
   }
 
-  /** Buka modal pencairan dengan nominal kosong — dipakai oleh kartu
-   *  "Alokasi Portofolio" baik di desktop maupun di dalam tab mobile. */
+  /** Open the liquidation modal with an empty amount. Called only from the
+   *  locked goal pocket, so every withdrawal follows the same unlock flow. */
   function handleOpenLiquidate() {
     setShowLiquidateModal(true);
     setLiquidateAmount('');
@@ -876,13 +907,39 @@ export default function AsetaApp() {
     showToast(`Batas harian diperbarui: Rp${formatRupiah(value)}`);
   }
 
+  /**
+   * "Kantong Tujuan" edits (name, target, lock). Values are validated again
+   * here so a bad input can never reach localStorage.
+   */
+  function handleUpdateGoal(patch: Partial<SavingsGoal>) {
+    setState(prev => {
+      const name =
+        patch.name !== undefined
+          ? patch.name.trim().slice(0, MAX_GOAL_NAME_LENGTH) || prev.goal.name
+          : prev.goal.name;
+      const target =
+        patch.target !== undefined ? clampGoalTarget(patch.target) : prev.goal.target;
+      const locked = patch.locked !== undefined ? patch.locked : prev.goal.locked;
+      return { ...prev, goal: { name, target, locked } };
+    });
+  }
+
   function handleReset() {
-    // Reset penuh: state kembali ke awal & tanggal aktif diset ke hari ini
-    // agar effect auto-reset harian tidak langsung menimpa pada mount berikutnya.
+    // Full reset: state returns to its initial shape and the active date is set
+    // to today so the daily auto-reset effect does not immediately overwrite it.
     const today = todayKey();
     persistLastActive(today);
     setState({ ...INITIAL_STATE, quests: { ...INITIAL_STATE.quests, date: today } });
     setDailyCapDraft(INITIAL_STATE.dailyCap);
+    // Clear transient UI as well, so the user lands on a visibly fresh
+    // Beranda with the mascot back at Lv 1 (balance 0 → level 1).
+    setActiveTab('home');
+    setHistorySearch('');
+    setHistoryRange(0);
+    setAmountInput('');
+    setMerchantInput('');
+    setMascotMood('idle');
+    setMascotSpeech(null);
     setShowResetModal(false);
     showToast('Semua data berhasil direset.');
   }
@@ -896,6 +953,8 @@ export default function AsetaApp() {
   const displayStreak = isMounted ? state.streak : 0;
   const displayHistory = isMounted ? state.history : [];
   const displayCap = isMounted ? state.dailyCap : INITIAL_STATE.dailyCap;
+  // Locked goal pocket: guarded like every other localStorage-derived value.
+  const displayGoal = isMounted ? state.goal : INITIAL_STATE.goal;
   const mascot = getMascotLevel(displayBalance);
   const xp = getXpProgress(displayBalance);
   const xpPercent = Math.min(100, Math.max(0, xp.percent));
@@ -950,10 +1009,11 @@ export default function AsetaApp() {
     : `${xpRemaining.toLocaleString('id-ID')} XP lagi ke Lv. ${mascot.level + 1}`;
   const aura = mascotAura(mascot.level);
 
-  // --- Breakdown "Total Aset": Tabungan (portofolio) + Saldo Dompet + imbal hasil bulan ini ---
-  const walletPortion = displayWallet;                       // saldo dompet (belum diinvestasikan)
-  const investedPortion = displayBalance;                    // sudah diputar ke portofolio
-  const totalWealth = walletPortion + investedPortion;       // total kekayaan tampil
+  // --- Breakdown: savings invested in the portfolio + the wallet that funds
+  // transactions. The headline figure mirrors `investedPortion` so it always
+  // matches the amount split by PortfolioAllocation (60/40). ---
+  const walletPortion = displayWallet;
+  const investedPortion = displayBalance;
 
   // --- Riwayat: filter pencarian & rentang hari ---
   // "Sekarang" (nowTs) diisi via effect agar render tetap pure (lolos React Compiler).
@@ -971,7 +1031,7 @@ export default function AsetaApp() {
        tab (mis. deretan Preset Belanja) tidak boleh melebarkan layar di HP. */
     <div className="flex min-h-screen w-full max-w-full overflow-x-hidden bg-ivory text-forest antialiased">
       {/* ===== Sidebar — Desktop (md+) ===== */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-white md:flex">
+      <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-y-auto border-r border-line bg-white md:flex">
         {/* Logo */}
         <div className="flex items-center gap-2.5 px-5 py-5">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-sm font-black text-white">A</span>
@@ -1021,23 +1081,22 @@ export default function AsetaApp() {
 
       {/* ===== Kolom Konten (mobile: satu kolom, desktop: di kanan sidebar) ===== */}
       <div className="relative flex min-h-screen w-full min-w-0 flex-col">
-        {/* Bar mobile tipis: logo + nama brand di kiri, badge "Total Aset" di
-            kanan sejajar horizontal. Badge ini menggantikan nominal utama
-            yang pada mobile dipindah keluar dari kartu hero, sehingga
-            nominal selalu terlihat tanpa harus menggulir. Badge streak &
-            level tetap dihapus agar bar tidak berdesakan. */}
-        <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-line bg-ivory/90 px-4 py-2.5 backdrop-blur-md md:hidden">
+        {/* Compact mobile bar: brand on the left, savings badge on the right.
+            The badge replaces the hero headline on mobile so the figure is
+            always visible without scrolling. Streak and level badges stay out
+            to keep the single row uncluttered. */}
+        <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-line bg-ivory/90 px-4 backdrop-blur-md md:hidden">
           <div className="flex min-w-0 items-center gap-2">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand text-xs font-black text-white">A</span>
             <span className="text-base font-black tracking-tight text-forest">ASETA</span>
           </div>
-          {/* Badge total aset — nilai identik dengan `totalWealth` pada kartu
-              hero, diformat dengan `toLocaleString('id-ID')` yang sama dan
-              tetap terbaca dari state ber-guard `isMounted`. */}
+          {/* Savings badge — the same `investedPortion` as the hero headline,
+              formatted with the same `toLocaleString('id-ID')` and read from
+              the same `isMounted`-guarded state. */}
           <div className="min-w-0 shrink-0 text-right">
-            <p className="text-[10px] font-medium leading-none text-muted">Total Aset</p>
+            <p className="text-[10px] font-medium leading-none text-muted">Total Tabungan</p>
             <p className="mt-1 text-sm font-semibold leading-none tabular-nums whitespace-nowrap text-forest">
-              Rp{totalWealth.toLocaleString('id-ID')}
+              Rp{investedPortion.toLocaleString('id-ID')}
             </p>
           </div>
         </header>
@@ -1049,11 +1108,11 @@ export default function AsetaApp() {
           (4 dari 12 kolom), sementara Alokasi + Proyeksi memakai 2 dari 3
           kolom visual (8 dari 12 kolom). */}
       {activeTab === 'home' && (
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-28 pt-6 sm:px-6 md:pb-10 lg:px-8">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-24 pt-4 md:px-5 md:pb-4">
         {/* --- Kepala dashboard: salam + utilitas (Reset Data dipindah ke
             sini dari bar bawah agar tidak lagi terbaca sebagai tombol
             giants yang "terlempar" sendirian di dasar halaman). --- */}
-        <div className="mb-5 flex items-start justify-between gap-3">
+        <div className="mb-4 flex items-start justify-between gap-3 lg:mb-3">
           <div className="min-w-0">
             <h1 className="text-lg font-black tracking-tight text-forest sm:text-xl">
               Halo, Aseta menunggumu 👋
@@ -1088,7 +1147,7 @@ export default function AsetaApp() {
             supaya kartu selebar 7 kolom tidak menyisakan rongga putih. --- */}
         <section
           data-tour="hero-mascot"
-          className={`flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 sm:p-5 ${isTourActive && tourStep === 0 ? 'relative z-50 ring-4 ring-emerald-400 ring-offset-2' : ''}`}
+          className={`flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 sm:p-5 lg:gap-2 lg:p-4 ${isTourActive && tourStep === 0 ? 'relative z-50 ring-4 ring-emerald-400 ring-offset-2' : ''}`}
         >
           {/* Header: streak + badge level */}
           <div className="flex items-center justify-between gap-2">
@@ -1109,7 +1168,7 @@ export default function AsetaApp() {
               fokus visual, bukan pelengkap ringkasan aset. Pada mobile tetap
               satu kolom sehingga maskot → total aset → XP tetap berurutan
               vertikal dan fokus utama ada di paling atas. */}
-          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[3fr_2fr] lg:items-center lg:gap-6">
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[3fr_2fr] lg:items-center lg:gap-4">
             <div className="flex flex-col items-center gap-2">
           {/* Panggung maskot 3D interaktif: tilt mengikuti kursor + melayang
               lembut. Aura glow & ring berubah progresif sesuai level. */}
@@ -1119,9 +1178,14 @@ export default function AsetaApp() {
             onMouseMove={handleTiltMove}
             onMouseLeave={handleTiltLeave}
           >
-            {/* Backlight aura: blur + denyut, warna & intensitas mengikuti level.
-                `aura.glowScale` membuat lingkaran backlight ikut membesar
-                seiring maskot Lv 8-10 yang kini lebih besar. */}
+            {/* Soft radial stage: a faint emerald/gold wash that grounds the
+                mascot instead of leaving it floating on a flat surface. */}
+            <div
+              aria-hidden
+              className="mascot-stage-glow absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full sm:h-44 sm:w-44 lg:h-48 lg:w-48"
+            />
+            {/* Backlight aura: its blur and pulse follow the mascot level;
+                `aura.glowScale` grows it for the larger Lv 8-10 forms. */}
             <div
               aria-hidden
               className={`absolute top-1/2 h-28 w-28 -translate-y-1/2 rounded-full sm:h-32 sm:w-32 lg:h-36 lg:w-36 ${aura.glow} ${aura.glowAnim} ${aura.glowScale}`}
@@ -1217,13 +1281,13 @@ export default function AsetaApp() {
           </div>
             </div>
 
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-3 lg:gap-2">
             {/* Total Aset: breakdown (Tabungan · Dompet · Hari Ini) + imbal
               hasil bulanan. Pada desktop (`lg:`) nominal utama ikut tampil
               di atas breakdown; pada mobile nominalnya berada di badge
               header, jadi blok ini hanya merapikan baris breakdown. */}
           <TotalAssetsSummary
-            totalWealth={totalWealth}
+            totalSavings={investedPortion}
             monthlyReturn={monthlyReturn}
             invested={investedPortion}
             wallet={walletPortion}
@@ -1239,11 +1303,11 @@ export default function AsetaApp() {
               <span>XP Evolusi</span>
               <span className="tabular-nums text-forest">{xpLabel}</span>
             </div>
-            {/* Rel XP: isi emerald solid di atas rel abu-abu. Tanpa sapuan kilau,
-                tanpa lapisan gloss, tanpa bayangan berwarna. */}
-            <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+            {/* XP track: a recessed neutral rail with a calm brand-to-sage fill —
+                no shimmer, no gloss layer, no coloured drop shadow. */}
+            <div className="xp-track h-2.5 w-full overflow-hidden rounded-full">
               <div
-                className="h-full rounded-full bg-brand transition-all duration-700 ease-out"
+                className="xp-fill h-full rounded-full transition-all duration-700 ease-out"
                 style={{ width: `${xpPercent}%` }}
               />
             </div>
@@ -1298,7 +1362,6 @@ export default function AsetaApp() {
             reksaValue={reksaValue}
             goldGrams={goldGrams}
             growthSeries={growthSeries}
-            onLiquidate={handleOpenLiquidate}
           />
         </div>
 
@@ -1312,6 +1375,17 @@ export default function AsetaApp() {
           reksaValue={reksaValue}
           goldGrams={goldGrams}
           growthSeries={growthSeries}
+        />
+
+        {/* --- Locked goal pocket ("Kantong Tujuan"): one protected target so
+            sudden expenses do not eat the round-up savings. Progress is derived
+            from the balance, so no separate allocation exists and the 60/40
+            split stays intact. One instance serves mobile and desktop (left
+            column, right under Portfolio Allocation / the analytics widget). --- */}
+        <LockedGoalCard
+          goal={displayGoal}
+          collected={displayBalance}
+          onUpdate={handleUpdateGoal}
           onLiquidate={handleOpenLiquidate}
         />
         </div>
@@ -1384,153 +1458,159 @@ export default function AsetaApp() {
       </main>
       )}
 
-      {/* ===== Tab Scan (QRIS) — tampilan bersih, tanpa mutasi state ===== */}
+      {/* ===== Scan tab — camera on the left, payment actions on the right
+          at desktop widths; one stacked column on mobile. ===== */}
       {activeTab === 'scan' && (
-        <main className="mx-auto w-full min-w-0 max-w-2xl px-4 py-6 pb-28 sm:px-6 md:pb-10">
-          <div className="rounded-2xl border border-line bg-white p-5">
-            <h2 className="text-lg font-black tracking-tight text-forest sm:text-xl">Scan QRIS</h2>
-            <p className="text-xs text-muted">
-              Arahkan kamera ke struk QRIS merchant.
-            </p>
-
-            {/* Frame scanner: menampilkan feed kamera sungguhan, atau fallback
-                yang bersih ketika izin kamera ditolak / tidak didukung. */}
-            <div className="relative mt-4 flex aspect-4/3 w-full max-w-full items-center justify-center overflow-hidden rounded-2xl bg-slate-900">
-              {/* Canvas off-screen untuk grabs frame → jsQR. Tidak terlihat. */}
-              <canvas ref={scanCanvasRef} className="hidden" aria-hidden />
-              {/* Feed kamera — selalu di-mount agar ref stabil; visibilitas
-                  dikendalikan opacity agar tidak berkedip saat state berubah. */}
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                autoPlay
-                aria-label="Pratinjau kamera"
-                className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
-                  cameraState === 'live' ? 'opacity-100' : 'opacity-0'
-                }`}
-              />
-
-              {cameraState !== 'live' && (
-                <>
-                  {/* Fallback kamera ditolak / tidak didukung */}
-                  {(cameraState === 'denied' || cameraState === 'unsupported') && (
-                    <div className="relative z-10 flex max-w-xs flex-col items-center px-6 text-center">
-                      <CameraOff className="h-8 w-8 text-emerald-300/70" aria-hidden />
-                      <p className="mt-2 text-xs leading-snug text-emerald-100">{cameraError}</p>
-                      <button
-                        type="button"
-                        onClick={handleDemoScan}
-                        className="mt-3 min-h-11 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-600 sm:min-h-0"
-                      >
-                        Gunakan Mode Demo
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Idle / sedang meminta izin */}
-                  {cameraState !== 'denied' && cameraState !== 'unsupported' && (
-                    <>
-                      <div className="absolute inset-6 rounded-xl border-2 border-dashed border-emerald-400/60" aria-hidden />
-                      <QrCode
-                        className={`h-16 w-16 text-emerald-300/70 ${cameraState === 'starting' ? 'animate-pulse' : ''}`}
-                        aria-hidden
-                      />
-                      <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[11px] font-medium text-emerald-200">
-                        {cameraState === 'starting' ? 'Meminta izin kamera...' : 'Kamera belum aktif'}
-                      </span>
-                    </>
-                  )}
-                </>
-              )}
-
-              {/* Bingkai + garis laser pemindaian — tetap tampil di atas feed live. */}
-              <div className="pointer-events-none absolute inset-6 rounded-xl border-2 border-dashed border-emerald-400/60" aria-hidden />
-              {(cameraState === 'live' || cameraState === 'starting') && (
-                <div
-                  aria-hidden
-                  className="absolute inset-x-6 top-1/2 h-0.5 bg-emerald-400 shadow-[0_0_12px_2px_rgba(16,185,129,0.7)]"
-                />
-              )}
-              {cameraState === 'live' && (
-                <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[11px] font-medium text-emerald-200">
-                  Kamera aktif — arahkan ke QRIS
-                </span>
-              )}
-              {/* Kilatan putih singkat saat QR berhasil tertangkap. */}
-              {scanFlash && (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 z-20 animate-scan-flash bg-white/70"
-                />
-              )}
-            </div>
-
-            <div className="mt-4 flex flex-col gap-2">
-              {cameraState === 'live' ? (
-                <button
-                  type="button"
-                  onClick={handleStopCamera}
-                  className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm font-bold text-forest transition-colors hover:bg-ivory"
-                >
-                  Hentikan Kamera
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleScan}
-                  disabled={cameraState === 'starting'}
-                  className="w-full rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-dark disabled:cursor-wait disabled:bg-slate-300"
-                >
-                  {cameraState === 'starting' ? 'Meminta izin...' : 'Mulai Scan'}
-                </button>
-              )}
-              <p className="text-center text-[11px] text-muted">
-                Kamera hanya dipakai di frame ini. Preset Belanja di bawah langsung menabung
-                tanpa membuka kamera.
+        <main className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-24 pt-4 md:px-5 md:pb-4">
+          <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
+            <section className="min-w-0 rounded-2xl border border-line bg-white p-4 sm:p-5 lg:col-span-5">
+              <h2 className="text-lg font-black tracking-tight text-forest sm:text-xl">Scan QRIS</h2>
+              <p className="text-xs text-muted">
+                Arahkan kamera ke struk QRIS merchant.
               </p>
-            </div>
-          </div>
-          {/* Preset belanja — pembayaran instan, tanpa kamera. Komponen yang
-              sama dengan tab Beranda, hanya label tombolnya "Bayar". */}
-          <div className="mt-4">
-            <QuickTransactions
-              title="Preset Belanja"
-              subtitle="Klik “Bayar” untuk langsung menabung recehnya."
-              actionLabel="Bayar"
-              onSave={handleQuickSave}
-            />
-          </div>
 
-          {/* Input manual */}
-          <div className="mt-4 rounded-2xl border border-line bg-white p-5">
-            <h3 className="mb-3 text-base font-bold text-forest">Input Manual</h3>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input
-                type="text"
-                placeholder="Nama merchant"
-                aria-label="Nama merchant"
-                value={merchantInput}
-                onChange={e => setMerchantInput(e.target.value)}
-                className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-forest outline-none transition-colors focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+              {/* Scanner frame: the real camera feed, or a clean fallback when
+                  permission is denied / unavailable. Thin corner brackets give
+                  a viewfinder cue without a heavy dashed rectangle. */}
+              <div className="relative mt-4 flex h-56 w-full max-w-full items-center justify-center overflow-hidden rounded-2xl bg-slate-900 sm:h-64 lg:h-56">
+                {/* Off-screen canvas used for frame grabs by jsQR. */}
+                <canvas ref={scanCanvasRef} className="hidden" aria-hidden />
+                {/* The video stays mounted so its ref is stable; opacity instead
+                    of conditional mounting prevents flicker on state changes. */}
+                <video
+                  ref={videoRef}
+                  playsInline
+                  muted
+                  autoPlay
+                  aria-label="Pratinjau kamera"
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+                    cameraState === 'live' ? 'opacity-100' : 'opacity-0'
+                  }`}
+                />
+
+                {cameraState !== 'live' && (
+                  <>
+                    {(cameraState === 'denied' || cameraState === 'unsupported') && (
+                      <div className="relative z-10 flex max-w-xs flex-col items-center px-6 text-center">
+                        <CameraOff className="h-8 w-8 text-emerald-300/70" aria-hidden />
+                        <p className="mt-2 text-xs leading-snug text-emerald-100">{cameraError}</p>
+                        <button
+                          type="button"
+                          onClick={handleDemoScan}
+                          className="mt-3 min-h-11 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-emerald-600 sm:min-h-0"
+                        >
+                          Gunakan Mode Demo
+                        </button>
+                      </div>
+                    )}
+
+                    {cameraState !== 'denied' && cameraState !== 'unsupported' && (
+                      <>
+                        <QrCode
+                          className={`h-14 w-14 text-emerald-300/70 ${cameraState === 'starting' ? 'animate-pulse' : ''}`}
+                          aria-hidden
+                        />
+                        <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[11px] font-medium text-emerald-200">
+                          {cameraState === 'starting' ? 'Meminta izin kamera...' : 'Kamera belum aktif'}
+                        </span>
+                      </>
+                    )}
+                  </>
+                )}
+
+                {/* Thin viewfinder corners, always on top of the feed. */}
+                <div className="pointer-events-none absolute inset-5 z-10" aria-hidden>
+                  <span className="absolute left-0 top-0 h-6 w-6 rounded-tl-lg border-l-2 border-t-2 border-emerald-300/80" />
+                  <span className="absolute right-0 top-0 h-6 w-6 rounded-tr-lg border-r-2 border-t-2 border-emerald-300/80" />
+                  <span className="absolute bottom-0 left-0 h-6 w-6 rounded-bl-lg border-b-2 border-l-2 border-emerald-300/80" />
+                  <span className="absolute bottom-0 right-0 h-6 w-6 rounded-br-lg border-b-2 border-r-2 border-emerald-300/80" />
+                </div>
+                {(cameraState === 'live' || cameraState === 'starting') && (
+                  <div
+                    aria-hidden
+                    className="absolute inset-x-6 top-1/2 h-0.5 bg-emerald-400 shadow-[0_0_12px_2px_rgba(16,185,129,0.7)]"
+                  />
+                )}
+                {cameraState === 'live' && (
+                  <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-[11px] font-medium text-emerald-200">
+                    Kamera aktif — arahkan ke QRIS
+                  </span>
+                )}
+                {scanFlash && (
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 z-20 animate-scan-flash bg-white/70"
+                  />
+                )}
+              </div>
+
+              <div className="mt-4 flex flex-col gap-2">
+                {cameraState === 'live' ? (
+                  <button
+                    type="button"
+                    onClick={handleStopCamera}
+                    className="w-full rounded-xl border border-line bg-white px-4 py-3 text-sm font-bold text-forest transition-colors hover:bg-ivory"
+                  >
+                    Hentikan Kamera
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleScan}
+                    disabled={cameraState === 'starting'}
+                    className="w-full rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-dark disabled:cursor-wait disabled:bg-slate-300"
+                  >
+                    {cameraState === 'starting' ? 'Meminta izin...' : 'Mulai Scan'}
+                  </button>
+                )}
+                <p className="text-center text-[11px] text-muted">
+                  Kamera hanya dipakai di frame ini. Preset Belanja menabung tanpa kamera.
+                </p>
+              </div>
+            </section>
+
+            <div className="flex min-w-0 flex-col gap-4 lg:col-span-7">
+              {/* Same component as the Beranda feed, with a "Bayar" label. */}
+              <QuickTransactions
+                title="Preset Belanja"
+                subtitle="Klik “Bayar” untuk langsung menabung recehnya."
+                actionLabel="Bayar"
+                todaySavings={displayToday}
+                dailyCap={displayCap}
+                walletBalance={displayWallet}
+                onSave={handleQuickSave}
               />
-              <input
-                type="number"
-                min={0}
-                inputMode="numeric"
-                placeholder="Nominal (Rp)"
-                aria-label="Nominal transaksi"
-                value={amountInput}
-                onChange={e => setAmountInput(e.target.value)}
-                className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-sm tabular-nums text-forest outline-none transition-colors focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
-              />
-              <button
-                type="button"
-                onClick={handleSave}
-                className="shrink-0 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-dark"
-              >
-                Simpan & Tabungkan
-              </button>
+
+              <section className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+                <h3 className="mb-3 text-base font-bold text-forest">Input Manual</h3>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="text"
+                    placeholder="Nama merchant"
+                    aria-label="Nama merchant"
+                    value={merchantInput}
+                    onChange={e => setMerchantInput(e.target.value)}
+                    className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-forest outline-none transition-colors focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    inputMode="numeric"
+                    placeholder="Nominal (Rp)"
+                    aria-label="Nominal transaksi"
+                    value={amountInput}
+                    onChange={e => setAmountInput(e.target.value)}
+                    className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-sm tabular-nums text-forest outline-none transition-colors focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    className="shrink-0 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-brand-dark"
+                  >
+                    Bayar &amp; Tabung
+                  </button>
+                </div>
+              </section>
             </div>
           </div>
         </main>
@@ -1538,7 +1618,7 @@ export default function AsetaApp() {
 
       {/* ===== Tab Riwayat — filter pencarian & rentang hari ===== */}
       {activeTab === 'history' && (
-        <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 py-6 pb-28 sm:px-6 md:pb-10">
+        <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 pb-24 pt-4 md:px-5 md:pb-4">
           <div className="rounded-2xl border border-line bg-white p-5">
             <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -1591,29 +1671,39 @@ export default function AsetaApp() {
               </div>
             ) : (
               <ul className="divide-y divide-line">
-                {filteredHistory.map(tx => (
-                  <li key={tx.id} className="flex items-center justify-between gap-3 py-3 transition-colors hover:bg-ivory/60">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ivory text-base">
-                      🧾
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-forest">
-                        {tx.merchantName}
-                      </p>
-                      <p className="text-xs text-muted">
-                        {tx.date} · Rp{tx.originalAmount.toLocaleString('id-ID')}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-brand sm:inline">
-                        Berhasil
+                {filteredHistory.map(tx => {
+                  // Older saved transactions may predate `roundedAmount`; fall
+                  // back to the original amount so the row never prints "NaN".
+                  const totalPaid = Number.isFinite(tx.roundedAmount)
+                    ? tx.roundedAmount
+                    : tx.originalAmount;
+                  return (
+                    <li key={tx.id} className="flex items-center justify-between gap-3 py-3 transition-colors hover:bg-ivory/60">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ivory text-base"
+                        aria-hidden
+                      >
+                        🧾
                       </span>
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold tabular-nums text-brand">
-                        +Rp{tx.savingsAmount.toLocaleString('id-ID')}
-                      </span>
-                    </div>
-                  </li>
-                ))}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-forest">
+                          {tx.merchantName}
+                        </p>
+                        <p className="text-xs tabular-nums text-muted">
+                          {tx.date} · Belanja Rp{formatRupiah(tx.originalAmount)}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold tabular-nums text-brand">
+                          +Rp{formatRupiah(tx.savingsAmount)}
+                        </span>
+                        <span className="text-[10px] tabular-nums text-muted">
+                          Total bayar Rp{formatRupiah(totalPaid)}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -1648,12 +1738,12 @@ export default function AsetaApp() {
         aria-label="Navigasi bawah"
         className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t border-line bg-white/95 backdrop-blur-md md:hidden"
       >
-        <div className="flex items-stretch justify-around px-2 py-1.5">
+        <div className="flex items-stretch justify-around px-2 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() => setActiveTab('home')}
             aria-current={activeTab === 'home' ? 'page' : undefined}
-            className={`flex flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${activeTab === 'home' ? 'bg-emerald-50 text-brand' : 'text-muted'}`}
+            className={`flex min-h-11 flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${activeTab === 'home' ? 'bg-emerald-50 text-brand' : 'text-muted'}`}
           >
             <Home className="h-5 w-5" aria-hidden />
             Beranda
@@ -1663,7 +1753,7 @@ export default function AsetaApp() {
             onClick={() => setActiveTab('scan')}
             data-tour="scan-nav"
             aria-current={activeTab === 'scan' ? 'page' : undefined}
-            className={`flex flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${isTourActive && tourStep === 3 ? 'relative z-50 ring-4 ring-emerald-400 ring-offset-2 bg-white' : ''} ${activeTab === 'scan' ? 'bg-emerald-50 text-brand' : 'text-muted'}`}
+            className={`flex min-h-11 flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${isTourActive && tourStep === 3 ? 'relative z-50 ring-4 ring-emerald-400 ring-offset-2 bg-white' : ''} ${activeTab === 'scan' ? 'bg-emerald-50 text-brand' : 'text-muted'}`}
           >
             <QrCode className="h-5 w-5" aria-hidden />
             Scan
@@ -1672,7 +1762,7 @@ export default function AsetaApp() {
             type="button"
             onClick={() => setActiveTab('history')}
             aria-current={activeTab === 'history' ? 'page' : undefined}
-            className={`flex flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${activeTab === 'history' ? 'bg-emerald-50 text-brand' : 'text-muted'}`}
+            className={`flex min-h-11 flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${activeTab === 'history' ? 'bg-emerald-50 text-brand' : 'text-muted'}`}
           >
             <History className="h-5 w-5" aria-hidden />
             Riwayat
@@ -1681,7 +1771,7 @@ export default function AsetaApp() {
             type="button"
             onClick={() => setActiveTab('evolve')}
             aria-current={activeTab === 'evolve' ? 'page' : undefined}
-            className={`relative flex flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${activeTab === 'evolve' ? 'bg-emerald-50 text-brand' : 'text-muted'}`}
+            className={`relative flex min-h-11 flex-1 flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold transition-colors ${activeTab === 'evolve' ? 'bg-emerald-50 text-brand' : 'text-muted'}`}
           >
             <Sparkles className="h-5 w-5" aria-hidden />
             Evolusi
@@ -1764,10 +1854,9 @@ export default function AsetaApp() {
           </motion.div>
         )}
       </AnimatePresence>
-      {/* ===== Modal Hasil Scan QR =====
-          Menampilkan payload yang terbaca dari kamera. Modal INTI read-only:
-          tidak pernah menambah tabungan. Penabung tetap lewat tombol
-          "Simpan & Tabungkan" di bawahnya (atau preset). */}
+      {/* ===== QR scan result modal =====
+          Shows the payload read by the camera. Strictly read-only: savings are
+          only added through the "Bayar & Tabung" button or a preset chip. */}
       <AnimatePresence>
         {showScanModal && (
           <motion.div

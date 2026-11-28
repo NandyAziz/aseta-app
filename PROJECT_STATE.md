@@ -75,12 +75,11 @@ build` succeeds (static `/`)
       effect (`getXpProgress`), with dynamic "current / next XP" text per level.
 
 ### Financial (Fintech-grade)
-- [x] **"Total Aset Saya" card** — large emerald figure + return indicator
-      "🟢 +Rp… (+4.2% p.a) bulan ini" + a "Diinvestasikan Otomatis" badge. On
-      **mobile** the primary figure moves to the header badge (right of the ASETA
-      bar) and the hero card shows only the Tabungan/Dompet/Hari Ini breakdown
-      with larger badge icons; on desktop (`lg:`) the primary figure stays inside
-      the hero card.
+- [x] **"Total Tabungan & Aset" card** — the invested balance (identical to the
+      60/40 allocation base) with return indicator "+Rp… (+4,2% p.a) bulan ini".
+      On **mobile** the primary figure moves to the header badge (right of the
+      ASETA bar) and the hero card shows only the Tabungan/Dompet/Hari Ini
+      breakdown; on desktop (`lg:`) the headline stays inside the hero card.
 - [x] **Automatic 60/40 Portfolio Allocation** — split bar 🟡 Emas Digital 60% &
       🟢 Reksadana Pasar Uang 40% (proportional to the actual balance).
 - [x] **Statistics Widget** — Hari Ini / Transaksi / Dompet (`gap-3` grid, safe

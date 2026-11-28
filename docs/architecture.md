@@ -23,13 +23,14 @@ aseta-app/
 │   ├── EvolveGuideView.tsx  # "Evolusi & Panduan" tab (Lv 1–10 preview + daily-quest slot)
 │   ├── MascotAura.tsx       # Per-level mascot aura/glow map + evolution particles
 │   └── dashboard/           # Presentational cards for the Beranda tab (pure props)
-│       ├── TotalAssetsSummary.tsx   # "Total Aset Saya" block + 3-row breakdown
-│       ├── PortfolioAllocation.tsx  # 60/40 split bar, gold/mutual-fund shares, chart, liquidate
+│       ├── TotalAssetsSummary.tsx   # "Total Tabungan & Aset" figure + 3-row breakdown
+│       ├── PortfolioAllocation.tsx  # 60/40 split bar, gold/mutual-fund shares, chart
 │       ├── SavingsProjection.tsx    # Compound-interest calculator + projection constants
 │       ├── AnalyticsTabs.tsx         # 2-tab MOBILE widget (Portofolio | Proyeksi)
 │       ├── QuickTransactions.tsx     # Quick-transaction card + QUICK_PRESETS
 │       ├── DailyMissions.tsx         # Daily-quests card + QuestRow
 │       ├── DailyLimit.tsx            # Daily-limit card (accordion on mobile)
+│       ├── LockedGoalCard.tsx        # "Kantong Tujuan" locked savings goal (progress from balance)
 │       └── GrowthChart.tsx           # 7-day SVG line chart (responsive + animated)
 ├── utils/aseta.ts           # Pure logic: calculateRoundUp, getMascotLevel, getXpProgress,
 │                            #   formatRupiah, clampDailyCap, MAX_DAILY_CAP
@@ -127,14 +128,15 @@ presentational, pure from props → safe against hydration mismatches):
 
 | Component | Contents | Used in |
 |---|---|---|
-| `TotalAssetsSummary` | primary "Total Aset Saya" figure (`lg:` only) + breakdown (Tabungan · Dompet · Hari Ini) + monthly return | inside the hero card, left column |
-| `PortfolioAllocation` | 60/40 split bar, two share cards, 7-day chart, "Cairkan Aset" button | left column (desktop, full card) **and** the "Portofolio" tab (`bare`) |
+| `TotalAssetsSummary` | primary "Total Tabungan & Aset" figure (`lg:` only) — the same invested balance the 60/40 split uses — + breakdown (Tabungan · Dompet · Hari Ini) + monthly return | inside the hero card, left column |
+| `PortfolioAllocation` | 60/40 split bar, two share cards, 7-day chart. No liquidation button — that exit lives in `LockedGoalCard` | left column (desktop, full card) **and** the "Portofolio" tab (`bare`) |
 | `SavingsProjection` | daily-deposit slider + 1/3/5-year estimate | right column (desktop, full card) **and** the "Proyeksi" tab (`bare`) |
 | `AnalyticsTabs` | 2-tab mobile-only widget | mobile only (`lg:hidden`) |
-| `QuickTransactions` | preset action chips + `QUICK_PRESETS` | "Scan" tab only (label "Bayar") — already removed from the Beranda feed |
+| `QuickTransactions` | preset action chips + `QUICK_PRESETS`; each chip previews the round-up (`+Rp… ditabung`) and is disabled when the same three guards as `commitSavings()` fail (zero round-up, daily cap, wallet). `onSave` returns `boolean`, and a framer-motion pill (`aria-live`) confirms `+Rp… ditabung · XP +…` after a real commit | "Scan" tab only (label "Bayar") — already removed from the Beranda feed |
 | `DailyMissions` | 3 daily quests + `QuestRow` (optional `onNavigate` prop turns unfinished rows into "Buka Scan"/"Sapa Aseta" action buttons) | Beranda right column (`hidden lg:block`) **and** the "Evolusi" tab (`lg:hidden`) |
 | `DailyLimit` | progress, remaining quota, daily-limit input | right column (full on desktop · accordion on mobile) |
 | `GrowthChart` | SVG line chart (Catmull-Rom curve, relative domain + 18% headroom, `viewBox` 320×104 + `preserveAspectRatio="xMidYMid meet"`, axis labels in HTML, **data points are tappable** → detail card with amount + change %) | used by `PortfolioAllocation` (desktop + mobile "Portofolio" tab, so 2 instances are live at once → gradient `id` via `useId()`) |
+| `LockedGoalCard` | "Kantong Tujuan": one editable goal (name + target, default "Perbaikan LCD HP" / Rp350.000), progress bar derived from `balance`, `Kunci Kantong` toggle and `Cairkan Dana` — both unlocking paths go through a one-step warning panel (positive friction). `Cairkan Dana` is also the single entry point to the portfolio-liquidation modal (via `onLiquidate`), styled as a secondary action while the pocket is locked. Local UI state only: drafts, edit mode, confirm panel | Beranda left column, one instance for mobile + desktop (after `PortfolioAllocation` / `AnalyticsTabs`) |
 
 The `bare` prop lets content shown inside a tab skip the card chrome (no nested
 cards). The onboarding tour configuration (`TOUR_STEPS`, 4 steps: hero-mascot →
@@ -150,16 +152,25 @@ content and no dangling whitespace appears:
 
 | | Mobile (single column) | Desktop `lg:` |
 |---|---|---|
-| Left column (`lg:col-span-7`) | mascot hero card (mascot stage → asset breakdown (the primary figure lives in the header badge) → XP bar → "Misi Harian (n/3)" chip `lg:hidden`), then the 2-tab analytics widget | mascot hero card (card body split into 2 inner columns **weighted `lg:grid-cols-[3fr_2fr]`**: mascot stage (with the gif at `lg:h-36`) \| asset summary + XP, no chip), then Portfolio Allocation |
+| Left column (`lg:col-span-7`) | mascot hero card (mascot stage → asset breakdown (the primary figure lives in the header badge) → XP bar → "Misi Harian (n/3)" chip `lg:hidden`), then the 2-tab analytics widget, then "Kantong Tujuan" (`LockedGoalCard`) | mascot hero card (card body split into 2 inner columns **weighted `lg:grid-cols-[3fr_2fr]`**: mascot stage (with the gif at `lg:h-36`) \| asset summary + XP, no chip), then Portfolio Allocation, then "Kantong Tujuan" (`LockedGoalCard`) |
 
 The mobile bar (`header` `md:hidden`) carries the logo + "ASETA" on the left
-and the **Total Aset** badge on the right (`text-[10px] text-muted` label above
-a `text-sm font-semibold tabular-nums text-forest` figure). That badge is where
-the primary figure lives on mobile, so `TotalAssetsSummary` hides its own figure
-block below `lg`. Both read from the same `totalWealth`, so mobile and desktop
-can never display different numbers. At `lg:` the mobile header is not rendered
-at all (the `md:flex` sidebar takes over) and the hero card shows the primary
-figure again as normal.
+and the **Total Tabungan** badge on the right (`text-[10px] text-muted` label
+above a `text-sm font-semibold tabular-nums text-forest` figure). That badge is
+where the primary figure lives on mobile, so `TotalAssetsSummary` hides its own
+figure block below `lg`. Both read from the same `investedPortion` (the portfolio
+balance), so mobile and desktop can never display different numbers, and the
+headline always matches the amount split 60/40 by `PortfolioAllocation`. The
+wallet is a separate breakdown row — the source of transactions, not invested
+assets. The bar is a compact one-row `h-14`. At `lg:` the mobile header is not
+rendered at all (the sticky, scrollable `md:flex` sidebar, `w-56`, takes over)
+and the hero card shows the "Total Tabungan & Aset" headline again as normal.
+
+Sidebar and container sizing are tuned for 1366×768 laptops: the desktop
+sidebar is `w-56`, every tab `main` uses `px-4` on mobile and `px-5` at `md:`,
+with `pt-4` and `pb-24` on mobile (`md:pb-4` when the bottom nav is gone). Card
+internals tighten at `lg:` (`lg:p-4`, `lg:gap-2`/`lg:gap-3`) while the two column
+wrappers keep the mandatory `gap-6` spacing.
 
 | Right column (`lg:col-span-5`) | Misi Hari Ini (`hidden lg:block`) → Batas Harian (closed accordion) | Misi Hari Ini (`hidden lg:block`) → Proyeksi Tabungan → Batas Harian (fully open) |
 
@@ -190,6 +201,15 @@ The **Misi Hari Ini** relocation is mobile-specific (`< lg`):
 - **Desktop `lg:`** — the original layout is preserved: the quest card stays
   visible in the Beranda right column, the chip is hidden (`lg:hidden`), and the
   quest slot in the "Evolusi" tab is hidden too so nothing is duplicated.
+
+### Scan tab layout
+
+The Scan tab uses its own 12-column grid with two wrapper columns:
+`lg:col-span-5` holds the "Scan QRIS" card (compact `h-56` / `sm:h-64` camera
+frame with thin corner-bracket viewfinder accents), and `lg:col-span-7` holds
+`QuickTransactions` ("Preset Belanja", button label "Bayar") plus the manual
+entry card (button label "Bayar & Tabung"). Mobile stacks the two columns in the
+same order. No new route or state is involved — the camera flow is unchanged.
 
 ### Mission rows are never dead ends
 
@@ -234,6 +254,7 @@ Breakpoint-specific cards are wrapped in `<div className="hidden lg:block">` /
 | `lastActiveDate` | string | `''` | `YYYY-MM-DD` of last activity |
 | `quests` | `QuestState` | see below | Daily quests |
 | `growth` | number[] | `[]` | `balance` snapshots, max **7** entries |
+| `goal` | `SavingsGoal` | `{ name: 'Perbaikan LCD HP', target: 350000, locked: true }` | Locked goal pocket ("Kantong Tujuan"). Progress is derived from `balance`; no separate allocation |
 
 ### `QuestState`
 
@@ -274,7 +295,9 @@ Normalization steps:
    array → `[]`.
 5. `history`: if an array, used as-is, otherwise `[]`. `streak`:
    `Math.max(0, Math.floor(...))`. `lastActiveDate`: if a string it is used,
-   otherwise `''`.
+   otherwise `''`. `goal`: `normalizeGoal(parsed.goal)` — name trimmed to
+   `MAX_GOAL_NAME_LENGTH` (falls back to `DEFAULT_GOAL_NAME` when blank), target
+   clamped by `clampGoalTarget()`, `locked` coerced to a boolean (default `true`).
 6. Corrupt JSON / blocked localStorage → straight to `INITIAL_STATE` without
    crashing.
 
@@ -282,7 +305,7 @@ Normalization steps:
 
 Resets **only** `todaySavings = 0` and
 `quests = { ...INITIAL_STATE.quests, date: today }`. Balance, wallet, history,
-streak, and growth are **preserved**.
+streak, growth, and the locked goal pocket are **preserved**.
 
 ---
 
@@ -329,6 +352,21 @@ streak, and growth are **preserved**.
 - Simulator: `ROUND_UP_BASE = 5000`, slider Rp1,000–Rp100,000 (step 100),
   default Rp18,200 (`DEFAULT_AMOUNT`).
 
+### Kantong Tujuan (locked goal) — `utils/aseta.ts`
+
+- Constants: `DEFAULT_GOAL_NAME = 'Perbaikan LCD HP'`,
+  `DEFAULT_GOAL_TARGET = 350_000`, `MIN_GOAL_TARGET = 10_000`,
+  `MAX_GOAL_TARGET = 100_000_000`, `MAX_GOAL_NAME_LENGTH = 40`.
+- `clampGoalTarget(v)` clamps to `[MIN_GOAL_TARGET, MAX_GOAL_TARGET]`; a
+  non-finite input falls back to `DEFAULT_GOAL_TARGET`.
+- `goalProgress(collected, target)` → `{ saved, remaining, percent, reached }`.
+  `saved` is capped at the target, so the bar never passes 100%.
+- **Progress is derived from `balance`** (the same figure the 60/40 split uses) —
+  the pocket moves no money, so the portfolio split stays untouched.
+- Locking is UI-only positive friction: `Cairkan Dana` and the `Kunci Kantong`
+  toggle both open a one-step warning panel before `locked` becomes `false`.
+  Default is `locked: true`, and `handleReset()` restores the default object.
+
 ### 60/40 portfolio split & returns — dashboard
 
 - `goldValue = Math.round(balance * 0.6)` (Emas Digital),
@@ -363,10 +401,14 @@ Every mascot tap in the dashboard also spawns a floating "+50 XP" particle
 
 ### Touch targets & micro-interactions
 
-- Compact buttons (presets, "Klaim XP", "Cairkan Aset", "Simpan", "Bayar") use
+- Compact buttons (presets, "Klaim XP", "Cairkan Dana", "Simpan", "Bayar") use
   `min-h-11 sm:min-h-0` → touch height ≥ 44px on mobile, restored automatically
   on desktop. Labels use text only — **never a literal arrow** (neither `->`
   nor `→`) anywhere.
+- The mobile bottom nav (`md:hidden fixed bottom-0`) gives all four tab buttons
+  `min-h-11` and pads the row with
+  `pb-[max(0.375rem,env(safe-area-inset-bottom))]`; every tab `main` reserves
+  `pb-24` so the last card clears the nav on tall 6.7-inch phones.
 - The "Batas Harian" input uses `type="text" inputMode="numeric"`,
   `maxLength={DAILY_CAP_MAX_DIGITS}` (8 digits = `MAX_DAILY_CAP`) plus non-digit
   filtering and `clampDailyCap()`. Browsers ignore `maxLength` on
