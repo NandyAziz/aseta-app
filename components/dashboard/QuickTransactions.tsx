@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { CheckCircle2, Coins, Coffee, ShoppingBasket, Utensils } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { calculateRoundUp, formatRupiah } from '@/utils/aseta';
+import type { Transaction } from '@/types';
 
 /**
  * Quick-transaction presets. `tone` gives each merchant a coloured badge icon
@@ -58,6 +59,13 @@ interface SavedBurst {
 /** How long the "+Rp… ditabung" pill stays visible (ms). */
 const BURST_VISIBLE_MS = 2600;
 
+function formatTransactionTime(transaction: Transaction) {
+  const timestamp = Date.parse(transaction.timestamp);
+  if (Number.isNaN(timestamp)) return transaction.date;
+  const time = new Date(timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  return `${transaction.date} · ${time}`;
+}
+
 /**
  * "Transaksi Cepat" / "Preset Belanja" card.
  *
@@ -84,6 +92,7 @@ export default function QuickTransactions({
   dailyCap,
   walletBalance,
   onSave,
+  recentTransactions,
   className = '',
 }: {
   title?: string;
@@ -97,6 +106,7 @@ export default function QuickTransactions({
   walletBalance: number;
   /** Returns `true` when the round-up was actually committed. */
   onSave: (preset: QuickPreset) => boolean;
+  recentTransactions?: readonly Transaction[];
   className?: string;
 }) {
   const [burst, setBurst] = useState<SavedBurst | null>(null);
@@ -225,6 +235,33 @@ export default function QuickTransactions({
           );
         })}
       </ul>
+
+      {recentTransactions && (
+        <section aria-label="Aktivitas terbaru" className="mt-4 border-t border-slate-100 pt-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold text-slate-800">Aktivitas terbaru</h3>
+            <span className="text-[10px] font-medium text-slate-400">Tabunganmu</span>
+          </div>
+          {recentTransactions.length > 0 ? (
+            <ul className="space-y-1.5">
+              {recentTransactions.slice(0, 3).map((transaction, index) => (
+                <li key={transaction.id} className="flex min-w-0 items-center gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-slate-50">
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[10px] font-black ${index === 0 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'}`} aria-hidden>
+                    {transaction.merchantName.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-semibold text-slate-700">{transaction.merchantName}</span>
+                    <span className="block truncate text-[10px] text-slate-400">{formatTransactionTime(transaction)}</span>
+                  </span>
+                  <span className="shrink-0 text-right text-xs font-bold tabular-nums text-emerald-800">+Rp{formatRupiah(transaction.savingsAmount)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl bg-slate-50 px-3 py-3 text-[11px] leading-relaxed text-slate-500">Belum ada transaksi. Mulai dari preset di atas, recehnya langsung masuk ke tabungan.</p>
+          )}
+        </section>
+      )}
     </section>
   );
 }

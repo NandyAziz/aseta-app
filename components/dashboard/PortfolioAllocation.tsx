@@ -1,5 +1,103 @@
-import { TrendingUp } from 'lucide-react';
-import GrowthChart from './GrowthChart';
+'use client';
+
+import { useId, useMemo, useState } from 'react';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+
+const windows = [
+  { key: 'week', label: '7H' },
+  { key: 'month', label: '1B' },
+  { key: 'year', label: '1T' },
+  { key: 'all', label: 'Semua' },
+] as const;
+type WindowKey = (typeof windows)[number]['key'];
+
+function formatCompactIDR(value: number) {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`;
+  if (value >= 1_000) return `${(value / 1_000).toLocaleString('id-ID', { maximumFractionDigits: 0 })} rb`;
+  return value.toLocaleString('id-ID');
+}
+
+function formatRupiah(value: number) {
+  return `Rp${Math.round(value).toLocaleString('id-ID')}`;
+}
+
+function PortfolioGrowthChart({ series }: { series: number[] }) {
+  const [windowKey, setWindowKey] = useState<WindowKey>('week');
+  const fillId = `asetaPortfolioFill-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const chartData = useMemo(() => {
+    const clean = series.filter(Number.isFinite);
+    const limit = windowKey === 'week' ? 7 : windowKey === 'month' ? 30 : windowKey === 'year' ? 365 : clean.length;
+    return clean.slice(-limit).map((value, index, values) => ({
+      period: `Periode ${clean.length - values.length + index + 1}`,
+      value,
+    }));
+  }, [series, windowKey]);
+  const hasGrowth = chartData.length > 1;
+
+  return (
+    <div className="mt-4 rounded-2xl border border-emerald-100/70 bg-ivory/60 p-3.5 sm:p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.13em] text-slate-500">Perjalanan portofolio</p>
+          <p className="mt-1 text-xs text-slate-500">Nilai aset dari setoran yang tercatat</p>
+        </div>
+        <div aria-label="Rentang grafik" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200/70" role="group">
+          {windows.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={windowKey === key}
+              onClick={() => setWindowKey(key)}
+              className={`min-h-8 rounded-lg px-2.5 text-[10px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${windowKey === key ? 'bg-brand text-white' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {hasGrowth ? (
+        <div className="h-44 w-full" role="group" aria-label="Grafik pertumbuhan aset dengan rincian interaktif">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={chartData} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+              <defs>
+                <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.22} />
+                  <stop offset="100%" stopColor="var(--color-brand)" stopOpacity={0.015} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid vertical={false} stroke="var(--color-line)" strokeDasharray="4 5" />
+              <XAxis dataKey="period" tickLine={false} axisLine={false} tick={{ fill: 'var(--color-muted)', fontSize: 10 }} minTickGap={26} />
+              <YAxis
+                width={42}
+                tickLine={false}
+                axisLine={false}
+                tick={{ fill: 'var(--color-muted)', fontSize: 10 }}
+                tickFormatter={formatCompactIDR}
+                domain={['dataMin', 'dataMax']}
+              />
+              <Tooltip
+                cursor={{ stroke: 'var(--color-sage)', strokeDasharray: '4 4' }}
+                formatter={(value) => [formatRupiah(Number(value)), 'Nilai aset']}
+                contentStyle={{ borderRadius: 12, border: '1px solid var(--color-line)', fontSize: 12 }}
+                labelStyle={{ color: 'var(--color-muted)', marginBottom: 4 }}
+              />
+              <Area type="monotone" dataKey="value" stroke="var(--color-brand)" strokeWidth={2.5} fill={`url(#${fillId})`} activeDot={{ r: 4, strokeWidth: 2, stroke: 'white' }} />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      ) : (
+        <div className="flex h-44 flex-col items-center justify-center text-center">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-800">
+            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true"><path d="m3 16 5-5 4 3 7-8M15 6h4v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </span>
+          <p className="mt-2 text-xs font-semibold text-slate-700">Grafikmu segera dimulai</p>
+          <p className="mt-1 max-w-56 text-[11px] leading-relaxed text-slate-500">Catat tabungan beberapa kali untuk melihat perubahan nilai portofolio.</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * Contents of "Alokasi Portofolio": the 60/40 split bar, the two share cards,
@@ -72,16 +170,7 @@ export default function PortfolioAllocation({
         </div>
       </div>
 
-      {/* Seven-day growth chart */}
-      <div className="mt-4 rounded-xl bg-ivory/60 p-3 card-elevate transition-all duration-200 lg:mt-3">
-        <div className="mb-1 flex items-center justify-between">
-          <p className="text-xs font-bold uppercase tracking-wide text-muted">
-            Pertumbuhan Aset
-          </p>
-          <TrendingUp className="h-4 w-4 text-brand" aria-hidden />
-        </div>
-        <GrowthChart series={growthSeries} />
-      </div>
+      <PortfolioGrowthChart series={growthSeries} />
 
     </section>
   );

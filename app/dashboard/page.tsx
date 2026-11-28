@@ -13,6 +13,7 @@ import type { MascotExpression } from '@/utils/aseta';
 import { mascotAura, MascotEvolutionMotes } from '@/components/MascotAura';
 import EvolveGuideView from '@/components/EvolveGuideView';
 import AnalyticsTabs from '@/components/dashboard/AnalyticsTabs';
+import DashboardHeroPanel from '@/components/dashboard/DashboardHeroPanel';
 import DailyLimit from '@/components/dashboard/DailyLimit';
 import DailyMissions from '@/components/dashboard/DailyMissions';
 import LockedGoalCard from '@/components/dashboard/LockedGoalCard';
@@ -1146,6 +1147,22 @@ export default function AsetaApp() {
           </button>
         </div>
 
+        <DashboardHeroPanel
+          totalAssets={investedPortion + walletPortion}
+          wallet={walletPortion}
+          onAction={(action) => {
+            if (action === 'scan' || action === 'deposit') {
+              setActiveTab('scan');
+              return;
+            }
+            if (action === 'missions') {
+              setActiveTab('evolve');
+              return;
+            }
+            document.getElementById('goal-pocket')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }}
+        />
+
         {/* --- Grid utama: dua kolom pada desktop (kiri 7 dari 12, kanan 5
             dari 12). Pada mobile semuanya menjadi satu kolom dengan urutan:
             hero (berisi chip pintasan Misi Harian) → analitik gabungan →
@@ -1395,23 +1412,29 @@ export default function AsetaApp() {
             from the balance, so no separate allocation exists and the 60/40
             split stays intact. One instance serves mobile and desktop (left
             column, right under Portfolio Allocation / the analytics widget). --- */}
-        <LockedGoalCard
-          goal={displayGoal}
-          collected={displayBalance}
-          onUpdate={handleUpdateGoal}
-          onLiquidate={handleOpenLiquidate}
-        />
+        <div id="goal-pocket" className="scroll-mt-24">
+          <LockedGoalCard
+            goal={displayGoal}
+            collected={displayBalance}
+            onUpdate={handleUpdateGoal}
+            onLiquidate={handleOpenLiquidate}
+          />
+        </div>
         </div>
 
         {/* ===== Kolom kanan: misi harian, proyeksi, dan batas harian. Pada
             mobile kolom ini tampil setelah widget analitik gabungan. ===== */}
         <div className="flex flex-col gap-6 lg:col-span-5">
-          {/* Catatan: kartu "Transaksi Cepat" sengaja dihapus dari feed Beranda
-              (mobile & desktop) agar kolom kanan fokus pada misi, proyeksi,
-              dan batas harian. Aksi nabung cepat tetap tersedia di tab "Scan"
-              (QuickTransactions dengan label "Bayar") — jadi `handleQuickSave`
-              & `QUICK_PRESETS` tetap terpakai dan tidak ada pemanggilan yang
-              menggantung. */}
+          <QuickTransactions
+            title="Simulasi transaksi"
+            subtitle="Coba preset belanja dan lihat recehmu bertumbuh."
+            todaySavings={displayToday}
+            dailyCap={displayCap}
+            walletBalance={displayWallet}
+            onSave={handleQuickSave}
+            recentTransactions={displayHistory.slice(0, 3)}
+            className="card-elevate"
+          />
 
           {/* Misi Hari Ini — KHUSUS DESKTOP (`hidden lg:block`), kembali ke kolom
               kanan feed Beranda. Pada mobile disembunyikan supaya feed utama
