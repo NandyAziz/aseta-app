@@ -5,8 +5,8 @@ import { ArrowDownToLine, ArrowUpRight, LockKeyhole, ScanLine, Sparkles, Wallet 
 const actions = [
   { key: 'scan', label: 'Scan QRIS', detail: 'Bayar & menabung', Icon: ScanLine, tone: 'bg-emerald-50 text-emerald-800' },
   { key: 'deposit', label: 'Setor manual', detail: 'Tambah tabungan', Icon: ArrowDownToLine, tone: 'bg-ivory text-muted' },
-  { key: 'goal', label: 'Kantong tujuan', detail: 'Cek progres', Icon: LockKeyhole, tone: 'bg-amber-50 text-amber-800' },
-  { key: 'missions', label: 'Misi harian', detail: 'Kumpulkan XP', Icon: Sparkles, tone: 'bg-gold-50 text-gold-700' },
+  { key: 'goal', label: 'Kantong', detail: 'Cek progres', Icon: LockKeyhole, tone: 'bg-amber-50 text-amber-800' },
+  { key: 'missions', label: 'Misi XP', detail: 'Misi harian', Icon: Sparkles, tone: 'bg-gold-50 text-gold-700' },
 ] as const;
 
 type ActionKey = (typeof actions)[number]['key'];
@@ -21,7 +21,7 @@ export default function DashboardHeroPanel({
   onAction: (action: ActionKey) => void;
 }) {
   return (
-    <section aria-label="Ringkasan aset dan pintasan" className="mb-5 grid gap-3 lg:mb-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+    <section aria-label="Ringkasan aset dan pintasan" className="mb-5 flex flex-col gap-3 lg:mb-6">
       <div className="relative isolate overflow-hidden rounded-3xl bg-linear-to-br from-emerald-900 to-brand p-5 text-white shadow-lg sm:p-6">
         <div aria-hidden className="absolute -right-12 -top-20 -z-10 h-64 w-64 rounded-full bg-emerald-300/10 blur-2xl" />
         <div aria-hidden className="absolute bottom-[-5rem] right-24 -z-10 h-40 w-40 rounded-full bg-amber-300/10 blur-xl" />
@@ -52,7 +52,7 @@ export default function DashboardHeroPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {actions.map(({ key, label, detail, Icon, tone }) => (
           <button
             key={key}

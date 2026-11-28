@@ -1428,6 +1428,7 @@ export default function AsetaApp() {
           <QuickTransactions
             title="Simulasi transaksi"
             subtitle="Coba preset belanja dan lihat recehmu bertumbuh."
+            actionLabel="Bayar"
             todaySavings={displayToday}
             dailyCap={displayCap}
             walletBalance={displayWallet}
