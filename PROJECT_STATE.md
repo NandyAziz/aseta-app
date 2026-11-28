@@ -12,6 +12,55 @@ build` succeeds (static `/`)
 
 ## ✅ Completed Features
 
+### Four distinct dashboard views + landing v2 (2026-11-28)
+- [x] Navigation is no longer smooth-scroll on one long page: Beranda, Scan,
+      Riwayat and Evolusi switch between separate view components with a short
+      `AnimatePresence` transition (respects `prefers-reduced-motion`). Top nav
+      and bottom tab bar share the same four destinations.
+- [x] Beranda = executive overview (Hero Balance, 4 Quick Actions, 60/40
+      Portfolio, LockedGoal, compact mascot summary, 3 activities + "Lihat
+      semua"). Quick Actions navigate to Scan/Evolusi, deposit manually, or
+      focus the goal card.
+- [x] Scan = `lg:grid-cols-12` with an interactive camera frame (viewfinder
+      brackets, `getUserMedia` start/stop, safe fallback) and the QRIS
+      Round-Up panel on the right.
+- [x] Riwayat = full mutation log with count/total-saved header, merchant
+      search, Semua/7 Hari/30 Hari chips and every transaction with `HH:mm`.
+- [x] Evolusi = Lv 1–10 mascot slider (`/mascot1.gif`…`/mascot10.gif`, default
+      at the current level) + XP target, daily mission claims and four
+      "Cara Kerja Aseta" cards.
+- [x] Landing page restyled for fintech v2: alabaster canvas, Deep Emerald
+      hero gradient, Warm Gold accents, real `/mascot3.gif`, three benefit
+      cards, simulator, evolution strip and CTA to `/dashboard`.
+
+### Connected `components/aseta/` view — now the only dashboard (2026-11-28)
+- [x] `lib/aseta.ts` is a thin adapter: view models (`Merchant`, `Mission`,
+      `Activity`) and formatting delegate to `utils/aseta.ts` and
+      `types/index.ts`; no domain formula is duplicated and no dependency was
+      added.
+- [x] The legacy shell (sidebar, Beranda/Scan/Riwayat/Evolusi tab panels,
+      onboarding tour, camera/QR scan UI, "Ringkas" duplicate tab) was removed
+      from `app/dashboard/page.tsx`. It now renders only
+      `components/aseta/dashboard.tsx`, with the guarded `SavingsState` and
+      parent handlers; Reset Data, Cairkan Dana and toast remain shared.
+- [x] Top nav and bottom tab bar both expose the same four destinations —
+      Beranda, Scan, Riwayat, Evolusi — implemented as smooth scrolls to section
+      ids in the single view (with `prefers-reduced-motion` fallback). Avatar
+      initial is now "A".
+- [x] Mascot uses `getMascotLevel(balance).gif` (`/mascot1.gif`…
+      `/mascot10.gif`), is tappable for the greet quest, and daily missions are
+      claimable through `claimQuest()`.
+- [x] QRIS presets can be paid repeatedly (no "Lunas" lock) and are disabled
+      with a clear muted style only when the round-up exceeds the remaining
+      daily cap or the wallet. The "Sisa limit hari ini" badge opens a compact
+      panel for editing the daily cap, saved through `handleSaveDailyCap()`.
+      Successful round-ups add XP via `commitSavings()`.
+- [x] Locked goal edits the persisted `state.goal` and shows a one-step warning
+      before unlocking or withdrawing. Portfolio shows the real 60/40 split,
+      real growth snapshots and a rupiah growth difference (or "+4,2% p.a"
+      instead of a misleading percentage). Activity rows show date, `HH:mm`,
+      purchase, total paid and round-up difference.
+
 ### Design Batch 2 — Color Consolidation & Honesty (design-critique round 2, 2026-11-12)
 - [x] **Color token consolidation** — a full gold ramp (`--color-gold-50/100/
       200/300/600/700`, same 41° hue as `--color-gold`) now backs every gold

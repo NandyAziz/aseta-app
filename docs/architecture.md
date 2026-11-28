@@ -13,15 +13,20 @@
 aseta-app/
 ├── app/
 │   ├── layout.tsx           # Root layout: Geist font, metadata, lang="id"
-│   ├── page.tsx             # Landing page (server component): hero, simulator, how-it-works
+│   ├── page.tsx             # Landing v2 (server component): Deep Emerald hero +
+│                            #   /mascot3.gif, 3 benefit cards, simulator, CTA
 │   ├── globals.css          # Tailwind v4 (@import "tailwindcss") + @theme tokens
 │   ├── favicon.ico
-│   └── dashboard/page.tsx   # Full dashboard ('use client', ~1,930 lines) — STILL IN USE
+│   └── dashboard/page.tsx   # State/logic core ('use client'): localStorage,
+│                            #   handlers, shared modals & toast; renders only
+│                            #   components/aseta/dashboard.tsx
 ├── components/
 │   ├── HeroMascot3D.tsx     # 3D hero stage: Aseta Egg (fallback) + optional Spline
 │   ├── QrisRoundUpSimulator.tsx  # Interactive round-up simulator on the landing page
 │   ├── EvolveGuideView.tsx  # "Evolusi & Panduan" tab (Lv 1–10 preview + daily-quest slot)
 │   ├── MascotAura.tsx       # Per-level mascot aura/glow map + evolution particles
+│   ├── aseta/               # THE dashboard view — pure props; state/handlers
+│   │                        #   are supplied by app/dashboard/page.tsx
 │   └── dashboard/           # Presentational cards for the Beranda tab (pure props)
 │       ├── TotalAssetsSummary.tsx   # "Total Tabungan & Aset" figure + 3-row breakdown
 │       ├── PortfolioAllocation.tsx  # 60/40 split bar, gold/mutual-fund shares, chart
@@ -32,6 +37,9 @@ aseta-app/
 │       ├── DailyLimit.tsx            # Daily-limit card (accordion on mobile)
 │       ├── LockedGoalCard.tsx        # "Kantong Tujuan" locked savings goal (progress from balance)
 │       └── GrowthChart.tsx           # 7-day SVG line chart (responsive + animated)
+├── lib/aseta.ts             # Adapter for components/aseta/: view models & formatting
+│                            #   that delegate to utils/aseta.ts + types/index.ts
+├── lib/utils.ts            # cn() helper (clsx + tailwind-merge)
 ├── utils/aseta.ts           # Pure logic: calculateRoundUp, getMascotLevel, getXpProgress,
 │                            #   formatRupiah, clampDailyCap, MAX_DAILY_CAP
 ├── utils/sound.ts           # Synthetic Web Audio API sound effects (used by dashboard & hero)
@@ -61,9 +69,9 @@ aseta-app/
 
 - `app/dashboard/page.tsx` is **not leftover scaffolding** — the "Masuk ke
   Dashboard" button on the landing page (`app/page.tsx`) links to `/dashboard`.
-  This file holds every tab (Beranda, Scan, Riwayat, Evolusi), the
-  reset/liquidation modals, the onboarding tour, the Web Audio API sound
-  effects, and all financial mutations.
+  It now holds only state persistence, all financial mutations, the shared
+  Reset/Cairkan modals and the toast; the visible UI lives in
+  `components/aseta/`.
 - `app/page.tsx` is a *server component* (no `'use client'`) because it only
   renders the self-contained `HeroMascot3D` and `QrisRoundUpSimulator`.
 
@@ -71,11 +79,14 @@ aseta-app/
 
 ## 2. Component Roles & Data Flow
 
-### `app/page.tsx` (Landing)
+### `app/page.tsx` (Landing v2)
 
-- Renders the header, hero (headline + link to `/dashboard`), `HeroMascot3D`,
-  `QrisRoundUpSimulator`, the "Cara kerja" card, and the footer.
-- Holds no application state — all state lives in the two child components.
+- Renders the header, a Deep Emerald hero panel with the `/mascot3.gif` dragon
+  and CTA to `/dashboard`, three benefit cards, `QrisRoundUpSimulator`, the
+  "Cara kerja" card, the evolution strip, a final CTA and the footer.
+- Holds no application state — all state lives in the simulator child.
+- `HeroMascot3D` remains available (egg fallback / optional Spline) but is not
+  mounted on the landing page in v2.
 
 ### `components/HeroMascot3D.tsx`
 
@@ -119,12 +130,17 @@ Data flow:
 4. **Daily reset** — an effect on mount: compare
    `localStorage['aseta_last_active_date']` with today (`en-CA` `YYYY-MM-DD`
    format); if different → `applyDailyReset()` + persist the new date.
-5. **Render derivation** — `display*` values (always guarded by `isMounted`) →
-   `getMascotLevel()`, `getXpProgress()`, the 60/40 split, `monthlyReturn`,
-   `mascotAura(level)`, search filtering, and history range.
+5. **Render derivation** — a single `viewState = isMounted ? state : INITIAL_STATE`
+   is passed to `components/aseta/dashboard.tsx`; all values shown there derive
+   from that guarded snapshot inside pure presentational components.
 
-Supporting components are split into `components/dashboard/` (all
-presentational, pure from props → safe against hydration mismatches):
+The old shell (sidebar, 4 tab panels, onboarding tour, camera/QR scan UI) has
+been removed. `components/dashboard/` remains in the tree as legacy
+presentational code but is **not rendered** by the dashboard any more. The
+shared modals (Reset Data, Cairkan Dana) and the toast live in `page.tsx`
+outside the view, so every action in the new design can still use them.
+
+Legacy components in `components/dashboard/` (kept, not rendered):
 
 | Component | Contents | Used in |
 |---|---|---|
@@ -138,13 +154,10 @@ presentational, pure from props → safe against hydration mismatches):
 | `GrowthChart` | SVG line chart (Catmull-Rom curve, relative domain + 18% headroom, `viewBox` 320×104 + `preserveAspectRatio="xMidYMid meet"`, axis labels in HTML, **data points are tappable** → detail card with amount + change %) | used by `PortfolioAllocation` (desktop + mobile "Portofolio" tab, so 2 instances are live at once → gradient `id` via `useId()`) |
 | `LockedGoalCard` | "Kantong Tujuan": one editable goal (name + target, default "Perbaikan LCD HP" / Rp350.000), progress bar derived from `balance`, `Kunci Kantong` toggle and `Cairkan Dana` — both unlocking paths go through a one-step warning panel (positive friction). `Cairkan Dana` is also the single entry point to the portfolio-liquidation modal (via `onLiquidate`), styled as a secondary action while the pocket is locked. Local UI state only: drafts, edit mode, confirm panel | Beranda left column, one instance for mobile + desktop (after `PortfolioAllocation` / `AnalyticsTabs`) |
 
-The `bare` prop lets content shown inside a tab skip the card chrome (no nested
-cards). The onboarding tour configuration (`TOUR_STEPS`, 4 steps: hero-mascot →
-portfolio → xp-bar → scan-nav) stays in `app/dashboard/page.tsx`;
-`data-tour="portfolio"` appears in two contexts (desktop card & mobile widget)
-and the tour picks whichever element is visible.
+The `bare` prop and `data-tour` markers are legacy hooks from the removed
+shell; they are no longer wired to any active UI or tour.
 
-### Beranda tab layout
+### Beranda tab layout (legacy, no longer rendered)
 
 Main grid `grid grid-cols-1 items-start gap-6 lg:grid-cols-12` with **two column
 wrappers** (not per-card auto-placement) so each column's height follows its own
@@ -210,6 +223,53 @@ frame with thin corner-bracket viewfinder accents), and `lg:col-span-7` holds
 `QuickTransactions` ("Preset Belanja", button label "Bayar") plus the manual
 entry card (button label "Bayar & Tabung"). Mobile stacks the two columns in the
 same order. No new route or state is involved — the camera flow is unchanged.
+
+### Active layout — four genuinely distinct views (`components/aseta/`)
+
+`app/dashboard/page.tsx` renders `components/aseta/dashboard.tsx` as its only
+view. The top nav and bottom tab bar expose the same four destinations —
+**Beranda, Scan, Riwayat, Evolusi** — and `active` selects a different view
+component (not a section of one long page). `AnimatePresence mode="wait"` gives
+a short enter/exit transition, disabled under `prefers-reduced-motion`.
+
+| Tab | Component | Contents |
+|---|---|---|
+| Beranda | `home-view.tsx` | Hero Balance, 4 Quick Actions, PortfolioCard (60/40), LockedGoal, compact MascotSummary and 3 recent activities with "Lihat semua" → Riwayat. Quick Actions navigate to Scan/Evolusi, trigger a manual deposit, or focus the goal card. |
+| Scan | `scan-view.tsx` | `lg:grid-cols-12`: left (5) camera frame with viewfinder brackets, `getUserMedia` start/stop and a safe fallback when permission/API is missing; right (7) `QrisRoundUp` with presets, manual amount and the daily-cap panel. Camera preview is simulation only — no real QR transaction. |
+| Riwayat | `history-view.tsx` | Summary cards (transaction count + total saved), merchant search, "Semua / 7 Hari / 30 Hari" chips and the full transaction list with date + local `HH:mm`. "Now" is filled by an effect so render stays pure. |
+| Evolusi | `evolve-view.tsx` | `lg:grid-cols-12`: left (5) mascot stage with an Lv 1–10 slider (`/mascot1.gif`…`/mascot10.gif`, default = current level) and XP target; right (7) daily missions with claim buttons and 4 "Cara Kerja Aseta" cards. |
+
+Shared rules:
+
+- `components/aseta/dashboard.tsx` receives the fully `isMounted`-guarded
+  `SavingsState` plus parent handlers — it holds no financial state of its own.
+- `lib/aseta.ts` adapts that state into view models (`Mission`, `Activity`,
+  `Merchant`, quest rewards) and re-exports formatting; every formula still
+  delegates to `utils/aseta.ts` (`calculateRoundUp`, `getMascotLevel`,
+  `getXpProgress`, `formatRupiah`, `goalProgress`, `clampGoalTarget`,
+  `GREET_TAP_TARGET`).
+- Mascot gifs come from `getMascotLevel(balance).gif` and
+  `mascotInfoForLevel(level).gif` (Lv 1–10). Claim buttons call `claimQuest()`.
+- QRIS presets and manual amounts use `calculateRoundUp()` with the same
+  daily-cap and wallet guards; presets can be paid repeatedly and are disabled
+  (muted) only when the round-up exceeds the remaining cap or the wallet. The
+  "Sisa limit hari ini" badge opens a compact panel that edits `state.dailyCap`
+  through `handleSaveDailyCap()`. XP is added by `commitSavings()` (balance is XP).
+- `PortfolioCard` plots only real `growth` snapshots, splits `balance` 60/40
+  with `Math.round(balance * 0.6)`, and shows a rupiah growth difference (or
+  "+4,2% p.a" without snapshots). `RecentActivity` renders stored transactions
+  with date, `HH:mm`, purchase amount, total paid and round-up change, with
+  optional `limit` / `onViewAll`.
+- The Reset Data and Cairkan Dana modals and the toast remain in `page.tsx`
+  outside the views, so all actions share them.
+
+### Landing page — fintech v2 (`app/page.tsx`)
+
+Alabaster (`--color-ivory`) canvas, a Deep Emerald hero panel
+(`bg-linear-to-br from-brand-dark via-brand to-brand`), Warm Gold accents and
+the real `/mascot3.gif` dragon. Three short benefit cards, the interactive
+round-up simulator, the 3-step walkthrough, the 4-stage evolution strip and a
+final CTA all link to `/dashboard`. The server component renders no app state.
 
 ### Mission rows are never dead ends
 
