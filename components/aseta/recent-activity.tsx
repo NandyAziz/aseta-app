@@ -1,30 +1,57 @@
-import { ArrowDownLeft, Coins, Landmark, Repeat } from 'lucide-react';
-import { rupiah, type Activity, type ActivityKind } from '@/lib/aseta';
+import { Coins, Landmark, Repeat, Wallet } from 'lucide-react';
+import { groupActivitiesByDay, rupiah, type Activity, type ActivityKind } from '@/lib/aseta';
 
 const KIND: Record<ActivityKind, { icon: typeof Repeat; tint: string }> = {
   roundup: { icon: Repeat, tint: 'bg-emerald-50 text-brand' },
-  deposit: { icon: ArrowDownLeft, tint: 'bg-sky-50 text-sky-600' },
+  deposit: { icon: Wallet, tint: 'bg-gold-50 text-gold-700' },
   gold: { icon: Coins, tint: 'bg-gold-50 text-gold-700' },
   fund: { icon: Landmark, tint: 'bg-emerald-50 text-brand' },
 };
 
 type Props = {
   items: Activity[];
-  /** Number of rows to show; defaults to 5. */
+  /** Rows shown on Beranda; 0 renders the full day-grouped Riwayat list. */
   limit?: number;
   title?: string;
   id?: string;
   onViewAll?: () => void;
+  /** Filled by the parent effect; 0 keeps the first render hydration-safe. */
+  now?: number;
 };
+
+/** One compact row: icon + two-line label on the left, saved amount on the right. */
+function ActivityRow({ activity }: { activity: Activity }) {
+  const { icon: Icon, tint } = KIND[activity.kind];
+  const subtitle =
+    activity.kind === 'deposit'
+      ? `${activity.time} · Setoran langsung`
+      : `${activity.time} · Belanja ${rupiah(activity.originalAmount)} → ${rupiah(activity.totalAmount)}`;
+
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${tint}`}>
+        <Icon className="size-4" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-forest">{activity.title}</p>
+        <p className="truncate text-xs text-muted tabular-nums">{subtitle}</p>
+      </div>
+      <span className="shrink-0 text-sm font-semibold text-brand tabular-nums">
+        +{rupiah(activity.amount)}
+      </span>
+    </li>
+  );
+}
 
 export function RecentActivity({
   items,
-  limit = 5,
+  limit = 4,
   title = 'Aktivitas Terbaru',
   id = 'aktivitas',
   onViewAll,
+  now = 0,
 }: Props) {
-  const visible = limit > 0 ? items.slice(0, limit) : items;
+  const visible = limit > 0 ? items.slice(0, limit) : [];
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-20 rounded-3xl border border-line bg-white p-5">
       <div className="flex items-center justify-between gap-2">
@@ -45,30 +72,26 @@ export function RecentActivity({
         <p className="mt-3 rounded-xl border border-dashed border-line bg-ivory p-4 text-xs text-muted">
           Belum ada transaksi. Bayar QRIS pertamamu untuk melihat recehnya di sini.
         </p>
+      ) : limit === 0 ? (
+        <div className="mt-1 divide-y divide-line/60">
+          {groupActivitiesByDay(items, now).map(day => (
+            <div key={day.key} className="pt-2">
+              <h3 className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                {day.heading}
+              </h3>
+              <ul aria-live="polite">
+                {day.items.map(activity => (
+                  <ActivityRow key={activity.id} activity={activity} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       ) : (
-        <ul className="mt-3 flex flex-col gap-3" aria-live="polite">
-          {visible.map((a) => {
-            const { icon: Icon, tint } = KIND[a.kind];
-            return (
-              <li key={a.id} className="flex items-start gap-3">
-                <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${tint}`}>
-                  <Icon className="size-4" aria-hidden />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-forest">
-                    {a.title} <span className="font-normal text-muted">· {a.detail}</span>
-                  </p>
-                  <p className="text-xs text-muted">{a.time}</p>
-                  <p className="mt-0.5 text-[11px] text-muted tabular-nums">
-                    Belanja {rupiah(a.originalAmount)} · Bayar {rupiah(a.totalAmount)}
-                  </p>
-                </div>
-                <span className="shrink-0 text-sm font-semibold text-brand tabular-nums">
-                  +{rupiah(a.amount)}
-                </span>
-              </li>
-            );
-          })}
+        <ul className="mt-1 divide-y divide-line/60" aria-live="polite">
+          {visible.map(activity => (
+            <ActivityRow key={activity.id} activity={activity} />
+          ))}
         </ul>
       )}
     </section>

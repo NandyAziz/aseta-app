@@ -96,6 +96,7 @@ export function HistoryView({ history }: Props) {
         limit={0}
         id="riwayat-list"
         title="Semua Transaksi"
+        now={nowTs}
       />
     </div>
   );

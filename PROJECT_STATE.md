@@ -12,23 +12,38 @@ build` succeeds (static `/`)
 
 ## ✅ Completed Features
 
+### Transaction list, Evolusi guide & mobile footer polish (2026-12-02)
+- [x] `RecentActivity` uses the merchant/transaction name as the title (no more
+      "Round-up QRIS · " prefix) with a one-line subtitle: a gold Wallet icon +
+      "Setoran langsung" for direct deposits, an emerald Repeat icon + purchase
+      and paid amounts for QRIS round-ups; saved amount stays on the right.
+- [x] Beranda shows at most 4 rows (`divide-y divide-line/60`, `py-3`); Riwayat
+      groups the full list by local day under "Hari Ini" / "Kemarin" /
+      "2 Des 2026" headings via `groupActivitiesByDay()`.
+- [x] Evolusi's four "Cara Kerja Aseta" items are compact horizontal rows
+      (36×36 icon box on the left, title + short body on the right).
+- [x] The raw portfolio-figure disclaimer was replaced by one global
+      "Mode Simulasi Edukasi" banner in `dashboard.tsx`, and the root now uses
+      `pb-28 md:pb-10` so the footer clears the mobile bottom tab bar.
+
 ### Four distinct dashboard views + landing v2 (2026-11-28)
 - [x] Navigation is no longer smooth-scroll on one long page: Beranda, Scan,
       Riwayat and Evolusi switch between separate view components with a short
       `AnimatePresence` transition (respects `prefers-reduced-motion`). Top nav
       and bottom tab bar share the same four destinations.
 - [x] Beranda = executive overview (Hero Balance, 4 Quick Actions, 60/40
-      Portfolio, LockedGoal, compact mascot summary, 3 activities + "Lihat
-      semua"). Quick Actions navigate to Scan/Evolusi, deposit manually, or
-      focus the goal card.
+      Portfolio, LockedGoal, compact mascot summary, up to 4 activities +
+      "Lihat semua"). Quick Actions navigate to Scan/Evolusi, deposit manually,
+      or focus the goal card.
 - [x] Scan = `lg:grid-cols-12` with an interactive camera frame (viewfinder
       brackets, `getUserMedia` start/stop, safe fallback) and the QRIS
       Round-Up panel on the right.
 - [x] Riwayat = full mutation log with count/total-saved header, merchant
-      search, Semua/7 Hari/30 Hari chips and every transaction with `HH:mm`.
+      search, Semua/7 Hari/30 Hari chips and day-grouped transactions with
+      local `HH:mm`.
 - [x] Evolusi = Lv 1–10 mascot slider (`/mascot1.gif`…`/mascot10.gif`, default
-      at the current level) + XP target, daily mission claims and four
-      "Cara Kerja Aseta" cards.
+      at the current level) + XP target, daily mission claims and four compact
+      horizontal "Cara Kerja Aseta" rows.
 - [x] Landing page restyled for fintech v2: alabaster canvas, Deep Emerald
       hero gradient, Warm Gold accents, real `/mascot3.gif`, three benefit
       cards, simulator, evolution strip and CTA to `/dashboard`.

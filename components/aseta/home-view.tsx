@@ -41,7 +41,7 @@ export function HomeView({ state, onNavigate, onDeposit, onUpdateGoal, onLiquida
           onLiquidate={onLiquidate}
         />
         <MascotSummary balance={state.balance} onViewEvolution={() => onNavigate('evolve')} />
-        <RecentActivity items={activities} limit={3} onViewAll={() => onNavigate('history')} />
+        <RecentActivity items={activities} limit={4} onViewAll={() => onNavigate('history')} />
       </div>
     </div>
   );

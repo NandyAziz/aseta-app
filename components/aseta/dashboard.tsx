@@ -1,6 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { ShieldCheck } from 'lucide-react';
 import { getMascotLevel } from '@/utils/aseta';
 import type { AsetaTab, Merchant, QuestKind } from '@/lib/aseta';
 import type { SavingsGoal, SavingsState } from '@/types';
@@ -50,7 +51,7 @@ export function Dashboard({
   const remainingCap = Math.max(0, state.dailyCap - state.todaySavings);
 
   return (
-    <div className="min-h-dvh w-full max-w-full overflow-x-hidden bg-ivory pb-24 md:pb-10">
+    <div className="min-h-dvh w-full max-w-full overflow-x-hidden bg-ivory pb-28 md:pb-10">
       <TopNav
         streak={state.streak}
         level={mascot.level}
@@ -93,6 +94,14 @@ export function Dashboard({
           </motion.div>
         </AnimatePresence>
       </main>
+      <div className="mx-auto w-full max-w-6xl px-4 md:px-6">
+        <div className="flex items-start gap-2.5 rounded-2xl border border-line/70 bg-white/70 p-3.5">
+          <ShieldCheck className="mt-px size-4 shrink-0 text-brand" aria-hidden />
+          <p className="text-xs leading-snug text-muted">
+            <span className="font-semibold text-forest">Mode Simulasi Edukasi</span> — seluruh transaksi QRIS, tabungan receh, dan imbal hasil merupakan simulasi prototipe tanpa uang sungguhan.
+          </p>
+        </div>
+      </div>
       <BottomTabBar active={active} onNavigate={onNavigate} />
     </div>
   );

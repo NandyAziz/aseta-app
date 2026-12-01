@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Coins, Lock, Repeat, Sparkles, Trophy } from 'lucide-react';
 import {
   cumulativeXpForLevel,
-  formatRupiah,
   getMascotLevel,
   getXpProgress,
   LEVEL_TARGETS,
@@ -142,21 +141,18 @@ export function EvolveView({ state, onClaimMission, onMascotTap }: Props) {
           <h2 id="cara-kerja-title" className="text-sm font-semibold text-muted">Cara Kerja Aseta</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {CARA_KERJA.map(({ Icon, title, body }) => (
-              <div key={title} className="rounded-2xl border border-line bg-ivory p-4">
-                <span className="flex size-8 items-center justify-center rounded-full bg-emerald-50 text-brand">
+              <div key={title} className="flex items-start gap-3.5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-brand">
                   <Icon className="size-4" aria-hidden />
                 </span>
-                <h3 className="mt-2 text-sm font-bold text-forest">{title}</h3>
-                <p className="mt-1 text-xs leading-snug text-muted">{body}</p>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-forest">{title}</h3>
+                  <p className="mt-0.5 text-xs leading-snug text-muted">{body}</p>
+                </div>
               </div>
             ))}
           </div>
         </section>
-
-        <p className="px-1 text-[11px] text-muted">
-          Simulasi edukasi — tidak ada uang sungguhan yang diinvestasikan. Total portofolio saat ini{' '}
-          {formatRupiah(state.balance)}.
-        </p>
       </div>
     </div>
   );

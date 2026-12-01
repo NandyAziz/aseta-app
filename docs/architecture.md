@@ -234,10 +234,10 @@ a short enter/exit transition, disabled under `prefers-reduced-motion`.
 
 | Tab | Component | Contents |
 |---|---|---|
-| Beranda | `home-view.tsx` | Hero Balance, 4 Quick Actions, PortfolioCard (60/40), LockedGoal, compact MascotSummary and 3 recent activities with "Lihat semua" → Riwayat. Quick Actions navigate to Scan/Evolusi, trigger a manual deposit, or focus the goal card. |
+| Beranda | `home-view.tsx` | Hero Balance, 4 Quick Actions, PortfolioCard (60/40), LockedGoal, compact MascotSummary and up to 4 recent activities with "Lihat semua" → Riwayat. Quick Actions navigate to Scan/Evolusi, trigger a manual deposit, or focus the goal card. |
 | Scan | `scan-view.tsx` | `lg:grid-cols-12`: left (5) camera frame with viewfinder brackets, `getUserMedia` start/stop and a safe fallback when permission/API is missing; right (7) `QrisRoundUp` with presets, manual amount and the daily-cap panel. Camera preview is simulation only — no real QR transaction. |
-| Riwayat | `history-view.tsx` | Summary cards (transaction count + total saved), merchant search, "Semua / 7 Hari / 30 Hari" chips and the full transaction list with date + local `HH:mm`. "Now" is filled by an effect so render stays pure. |
-| Evolusi | `evolve-view.tsx` | `lg:grid-cols-12`: left (5) mascot stage with an Lv 1–10 slider (`/mascot1.gif`…`/mascot10.gif`, default = current level) and XP target; right (7) daily missions with claim buttons and 4 "Cara Kerja Aseta" cards. |
+| Riwayat | `history-view.tsx` | Summary cards (transaction count + total saved), merchant search, "Semua / 7 Hari / 30 Hari" chips and the full transaction list grouped under local-day headings. "Now" is filled by an effect so render stays pure and is passed to the list as `now`. |
+| Evolusi | `evolve-view.tsx` | `lg:grid-cols-12`: left (5) mascot stage with an Lv 1–10 slider (`/mascot1.gif`…`/mascot10.gif`, default = current level) and XP target; right (7) daily missions with claim buttons and 4 compact horizontal "Cara Kerja Aseta" rows. |
 
 Shared rules:
 
@@ -257,9 +257,16 @@ Shared rules:
   through `handleSaveDailyCap()`. XP is added by `commitSavings()` (balance is XP).
 - `PortfolioCard` plots only real `growth` snapshots, splits `balance` 60/40
   with `Math.round(balance * 0.6)`, and shows a rupiah growth difference (or
-  "+4,2% p.a" without snapshots). `RecentActivity` renders stored transactions
-  with date, `HH:mm`, purchase amount, total paid and round-up change, with
-  optional `limit` / `onViewAll`.
+  "+4,2% p.a" without snapshots). `RecentActivity` renders compact two-line
+  rows: merchant/transaction name as the title, then local `HH:mm` plus either
+  "Setoran langsung" (direct deposit, gold Wallet icon) or the purchase and
+  paid amounts (QRIS round-up, emerald Repeat icon), with the saved amount on
+  the right. `limit = 4` on Beranda with hairline dividers and `py-3`;
+  `limit = 0` in Riwayat buckets the full list by local day via
+  `groupActivitiesByDay()` under "Hari Ini" / "Kemarin" / "2 Des 2026" headings.
+- `components/aseta/dashboard.tsx` hosts one global simulation banner below
+  `<main>` ("Mode Simulasi Edukasi …") so every tab shares a single disclaimer;
+  the root reserves `pb-28 md:pb-10` to clear the fixed bottom tab bar.
 - The Reset Data and Cairkan Dana modals and the toast remain in `page.tsx`
   outside the views, so all actions share them.
 
@@ -330,9 +337,9 @@ Note: `depositDone` is **not stored** — it is derived at render time from
 
 `id` (string from `Date.now()`), `merchantName`, `originalAmount`,
 `roundedAmount` (= original + roundUp), `savingsAmount` (= roundUp),
-`timestamp` (ISO), `date` (`toLocaleDateString('id-ID')`). The Riwayat row
-appends a local `HH:mm` derived from `timestamp`; entries with an unparseable
-timestamp fall back to `date` alone.
+`timestamp` (ISO), `date` (`toLocaleDateString('id-ID')`). `lib/aseta.ts`
+derives a local `HH:mm` and a `YYYY-MM-DD` day bucket from `timestamp`;
+entries with an unparseable timestamp fall back to `date` alone.
 
 ### localStorage keys
 
@@ -472,8 +479,9 @@ Every mascot tap in the dashboard also spawns a floating "+50 XP" particle
   nor `→`) anywhere.
 - The mobile bottom nav (`md:hidden fixed bottom-0`) gives all four tab buttons
   `min-h-11` and pads the row with
-  `pb-[max(0.375rem,env(safe-area-inset-bottom))]`; every tab `main` reserves
-  `pb-24` so the last card clears the nav on tall 6.7-inch phones.
+  `pb-[max(0.375rem,env(safe-area-inset-bottom))]`; the dashboard root reserves
+  `pb-28 md:pb-10` so the last transaction row and the global simulation banner
+  clear the nav on tall 6.7-inch phones.
 - The "Batas Harian" input uses `type="text" inputMode="numeric"`, non-digit
   filtering and `clampDailyCap()`. Its displayed value is grouped with
   Indonesian separators (`20.000`), so `maxLength` uses the formatted length of
