@@ -80,13 +80,10 @@ export function TopNav({ streak, level, active, onReset, onNavigate }: Props) {
           >
             <RotateCcw className="size-4" aria-hidden />
           </button>
-          <span
-            aria-label="Profil ASETA"
-            role="img"
-            className="hidden size-9 items-center justify-center rounded-full bg-brand/10 text-sm font-bold text-brand ring-1 ring-line sm:flex"
-          >
-            A
-          </span>
+          <AsetaLogo
+            className="hidden size-9 rounded-full ring-1 ring-line sm:block"
+            label="Profil ASETA"
+          />
         </div>
       </div>
     </header>

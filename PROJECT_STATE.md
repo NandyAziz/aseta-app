@@ -30,6 +30,24 @@ build` succeeds (static `/`)
       same mark in `app/icon.svg` and a rasterized `app/favicon.ico` fallback —
       no new dependency.
 
+### PWA app icons & splash screen (2026-12-02)
+- [x] Rasterized the Fractional Circle mark from `app/icon.svg` with the
+      already-installed `sharp` (no new dependency): `app/apple-icon.png`
+      (180×180 Apple touch icon), `public/icons/icon-192.png`,
+      `public/icons/icon-512.png` and `public/icons/icon-maskable-512.png`.
+      Every PNG is opaque with a full-bleed `#064E3B` background; the maskable
+      variant scales the mark to ~55% so it stays inside Android's 72% circular
+      safe zone. Verified dimensions, alpha channel and mark bounding boxes.
+- [x] Rewrote `app/manifest.ts` (served at `/manifest.webmanifest`): name
+      "ASETA — Tabungan Receh & Investasi Otomatis", short name ASETA,
+      `start_url: /dashboard`, `display: standalone`, `background_color` and
+      `theme_color` both `#064E3B`, and the three PNG icons with the correct
+      `any` / `maskable` purposes. No `public/manifest.json` exists, so the
+      manifest is not duplicated.
+- [x] Removed the last leftover letter-"A" placeholder box: the top-nav profile
+      avatar now renders `<AsetaLogo label="Profil ASETA" />`, matching the
+      dashboard header and the PWA splash artwork. No `loading.tsx` files exist.
+
 ### Four distinct dashboard views + landing v2 (2026-11-28)
 - [x] Navigation is no longer smooth-scroll on one long page: Beranda, Scan,
       Riwayat and Evolusi switch between separate view components with a short
@@ -64,8 +82,8 @@ build` succeeds (static `/`)
       parent handlers; Reset Data, Cairkan Dana and toast remain shared.
 - [x] Top nav and bottom tab bar both expose the same four destinations —
       Beranda, Scan, Riwayat, Evolusi — implemented as smooth scrolls to section
-      ids in the single view (with `prefers-reduced-motion` fallback). Avatar
-      initial is now "A".
+      ids in the single view (with `prefers-reduced-motion` fallback). The
+      profile badge uses `<AsetaLogo />` instead of a letter placeholder.
 - [x] Mascot uses `getMascotLevel(balance).gif` (`/mascot1.gif`…
       `/mascot10.gif`), is tappable for the greet quest, and daily missions are
       claimable through `claimQuest()`.

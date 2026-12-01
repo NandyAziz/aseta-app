@@ -1,46 +1,44 @@
 import type { MetadataRoute } from "next";
 
 /**
- * Web App Manifest — memberi tahu browser bahwa ASETA bisa dipasang sebagai
- * aplikasi (PWA) lewat menu "Install app" di Chrome/Edge Android.
+ * Web App Manifest — tells the browser ASETA can be installed as a PWA via the
+ * "Install app" menu on Chrome/Edge Android. Next.js exposes this convention
+ * automatically at `/manifest.webmanifest`.
  *
- * File konvensi metadata: otomatis diekspos sebagai `/manifest.webmanifest`.
- * `start_url` mengarah ke Beranda karena landing `/` hanya berisi halaman
- * promosi, sedangkan aplikasi yang sudah terpasang harus langsung masuk ke
- * experience utama.
+ * `start_url` points at the dashboard because `/` is only the marketing page;
+ * an installed app should open straight into the main experience.
  *
- * Catatan: ikon memakai `/favicon.ico`, yang bersumber dari `app/favicon.ico`
- * (file konvensi metadata Next otomatis disajikan di root path) — bukan
- * `public/favicon.ico` yang memang tidak ada di repo ini.
+ * Icons are served from `public/icons/` and rasterized from `app/icon.svg`
+ * (the Fractional Circle mark) with the installed `sharp` package:
+ * - `icon-192.png` / `icon-512.png`: full-bleed #064E3B, purpose "any".
+ * - `icon-maskable-512.png`: same background with the mark scaled into the
+ *   central safe zone so Android's circular mask cannot clip it; this is also
+ *   the artwork Android uses for the splash screen.
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ASETA — Naga Penjelajah Asetmu",
+    name: "ASETA — Tabungan Receh & Investasi Otomatis",
     short_name: "ASETA",
     description: "Aplikasi finansial dan investasi terkelola berbasis gamifikasi.",
     start_url: "/dashboard",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#059669",
+    background_color: "#064E3B",
+    theme_color: "#064E3B",
     icons: [
       {
-        src: "/favicon.ico",
-        sizes: "any",
-        type: "image/x-icon",
-      },
-      // Chrome Android hanya menawar-kan instalasi PWA bila manifest
-      // menyertakan ikon 192px & 512px. keduanya `maskable`: latar hijau
-      // penuh (tanpa sudut transparan) + monogram di dalam safe zone 80%
-      // tengah, sehingga tetap aman saat dipotong jadi lingkaran/squircle
-      // oleh sistem.
-      {
-        src: "/icon-192.png",
+        src: "/icons/icon-192.png",
         sizes: "192x192",
         type: "image/png",
-        purpose: "maskable",
+        purpose: "any",
       },
       {
-        src: "/icon-512.png",
+        src: "/icons/icon-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icons/icon-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

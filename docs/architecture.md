@@ -18,6 +18,9 @@ aseta-app/
 │   ├── globals.css          # Tailwind v4 (@import "tailwindcss") + @theme tokens
 │   ├── icon.svg             # Official ASETA favicon (fractional-circle mark)
 │   ├── favicon.ico          # Same mark, rasterized 32px PNG-in-ICO fallback
+│   ├── apple-icon.png       # 180×180 Apple touch icon, full-bleed #064E3B
+│   ├── manifest.ts          # PWA manifest (`/manifest.webmanifest`) → /dashboard,
+│                            #   standalone, deep-emerald colours + 3 PNG icons
 │   └── dashboard/page.tsx   # State/logic core ('use client'): localStorage,
 │                            #   handlers, shared modals & toast; renders only
 │                            #   components/aseta/dashboard.tsx
@@ -51,7 +54,12 @@ aseta-app/
 │   │                         # Used — one gif per level (`stageForLevel()`)
 │   │                         #   → Lv 1–3 "Telur Aseta", 4–6 "Aseta Muda",
 │   │                         #     7–9 "Aseta Dewasa", 10 "Aseta Legenda"
-│   ├── icon-192.png · icon-512.png   # PWA icons (manifest.webmanifest)
+│   ├── icons/               # Canonical PWA icon set (see §7) — from app/icon.svg
+│   │   ├── icon-192.png     # 192×192, full-bleed #064E3B, purpose "any"
+│   │   ├── icon-512.png     # 512×512, full-bleed #064E3B, purpose "any"
+│   │   └── icon-maskable-512.png  # 512×512, mark in central safe zone, "maskable"
+│   │                        # All four PNGs are rasterized with installed `sharp`.
+│   ├── icon-192.png · icon-512.png   # Legacy root copies, no longer referenced
 │   ├── assets/              # EMPTY folder (contains nothing)
 │   └── file.svg · globe.svg · next.svg · vercel.svg · window.svg
 │                           # Leftover create-next-app templates — not referenced by any
@@ -570,3 +578,43 @@ directly increases `balance` and pushes to `growth`, then sets the matching
   input, presets, slider); there is no real QRIS scanning or transaction.
 - Because state is per-browser, data does not sync across devices and is lost
   if storage is cleared (falling back to `INITIAL_STATE` via `normalizeState`).
+
+---
+
+## 7. PWA Icons & Splash Screen
+
+All icon artwork is derived from the single official Fractional Circle source,
+`app/icon.svg` (background `#064E3B`, mark `#FAFAF7`, accent `#F59E0B`). The
+PNGs are rasterized with the `sharp` package already installed by Next.js —
+**no new dependency** is added. The generator removes the SVG's `rx="16"` so
+every icon has a full-bleed, opaque `#064E3B` square (verified: `hasAlpha=false`)
+and flattens over the same colour as a safety net.
+
+| File | Size | Background | Mark | Purpose |
+|---|---|---|---|---|
+| `app/apple-icon.png` | 180×180 | full `#064E3B` | 62.8% × 61.7%, centred | iOS / Apple touch icon |
+| `public/icons/icon-192.png` | 192×192 | full `#064E3B` | 62.0% × 60.9%, centred | PWA install icon (`any`) |
+| `public/icons/icon-512.png` | 512×512 | full `#064E3B` | 62.1% × 61.1%, centred | PWA install + Android splash (`any`) |
+| `public/icons/icon-maskable-512.png` | 512×512 | full `#064E3B` | 54.7% × 53.9%, centred | Android adaptive mask (`maskable`) |
+
+The maskable variant wraps the two mark paths in
+`translate(32 32) scale(0.88) translate(-32 -32)` around the 64×64 viewBox
+centre. The resulting bounding box is ~55% of the canvas — comfortably inside
+the central **72% safe zone** — so the circular/squircle Android mask cannot
+clip the mark. The two older root files `public/icon-192.png` and
+`public/icon-512.png` are legacy copies and are no longer referenced.
+
+`app/manifest.ts` (served by Next.js at `/manifest.webmanifest`) declares:
+
+- `name`: "ASETA — Tabungan Receh & Investasi Otomatis", `short_name`: "ASETA".
+- `start_url`: `/dashboard`, `display`: `standalone`.
+- `background_color` and `theme_color`: `#064E3B` (deep emerald). Together with
+  `icon-512.png` these drive the Android splash screen.
+- `icons`: the 192 `any`, 512 `any`, and 512 `maskable` entries above.
+
+There is no `public/manifest.json` / `public/manifest.webmanifest`: the file
+convention in `app/` is the single source of truth, so the manifest is never
+duplicated. There are also no `loading.tsx` files — the old letter-"A" avatar
+box in `components/aseta/top-nav.tsx` was the last placeholder of that kind and
+now renders `<AsetaLogo label="Profil ASETA" />`; the dashboard header and the
+PWA splash therefore share the same official mark.
