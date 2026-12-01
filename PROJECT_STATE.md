@@ -25,6 +25,10 @@ build` succeeds (static `/`)
 - [x] The raw portfolio-figure disclaimer was replaced by one global
       "Mode Simulasi Edukasi" banner in `dashboard.tsx`, and the root now uses
       `pb-28 md:pb-10` so the footer clears the mobile bottom tab bar.
+- [x] Final ASETA logo (fractional-circle / round-up geometry) applied through
+      the reusable `components/aseta/aseta-logo.tsx` in both headers, with the
+      same mark in `app/icon.svg` and a rasterized `app/favicon.ico` fallback —
+      no new dependency.
 
 ### Four distinct dashboard views + landing v2 (2026-11-28)
 - [x] Navigation is no longer smooth-scroll on one long page: Beranda, Scan,

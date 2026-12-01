@@ -16,7 +16,8 @@ aseta-app/
 │   ├── page.tsx             # Landing v2 (server component): Deep Emerald hero +
 │                            #   /mascot3.gif, 3 benefit cards, simulator, CTA
 │   ├── globals.css          # Tailwind v4 (@import "tailwindcss") + @theme tokens
-│   ├── favicon.ico
+│   ├── icon.svg             # Official ASETA favicon (fractional-circle mark)
+│   ├── favicon.ico          # Same mark, rasterized 32px PNG-in-ICO fallback
 │   └── dashboard/page.tsx   # State/logic core ('use client'): localStorage,
 │                            #   handlers, shared modals & toast; renders only
 │                            #   components/aseta/dashboard.tsx
@@ -27,6 +28,7 @@ aseta-app/
 │   ├── MascotAura.tsx       # Per-level mascot aura/glow map + evolution particles
 │   ├── aseta/               # THE dashboard view — pure props; state/handlers
 │   │                        #   are supplied by app/dashboard/page.tsx
+│   │   └── aseta-logo.tsx   # Reusable official SVG mark in both headers
 │   └── dashboard/           # Presentational cards for the Beranda tab (pure props)
 │       ├── TotalAssetsSummary.tsx   # "Total Tabungan & Aset" figure + 3-row breakdown
 │       ├── PortfolioAllocation.tsx  # 60/40 split bar, gold/mutual-fund shares, chart

@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { Coins, Lock, QrCode, Rocket, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
 import { EVOLUTION_STAGES } from '@/utils/aseta';
 import QrisRoundUpSimulator from '@/components/QrisRoundUpSimulator';
+import { AsetaLogo } from '@/components/aseta/aseta-logo';
 
 /** Three short reasons to use ASETA — the fintech v2 benefit strip. */
 const KEUNGGULAN = [
@@ -66,10 +67,8 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 border-b border-line/60 bg-ivory/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5" aria-label="ASETA beranda">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-sm font-black text-white">
-              A
-            </span>
-            <span className="text-lg font-black tracking-tight text-forest">ASETA</span>
+            <AsetaLogo className="size-9" />
+            <span className="text-lg font-extrabold tracking-tight text-forest">ASETA</span>
           </Link>
           <Link
             href="/dashboard"

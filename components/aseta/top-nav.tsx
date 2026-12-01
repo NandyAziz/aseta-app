@@ -2,6 +2,7 @@
 
 import { Flame, RotateCcw, Sparkles } from 'lucide-react';
 import type { AsetaTab } from '@/lib/aseta';
+import { AsetaLogo } from './aseta-logo';
 
 type Props = {
   streak: number;
@@ -21,9 +22,7 @@ export function TopNav({ streak, level, active, onReset, onNavigate }: Props) {
           className="flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           aria-label="ASETA beranda"
         >
-          <span className="flex size-8 items-center justify-center rounded-xl bg-linear-to-br from-brand-dark to-brand text-sm font-extrabold text-white">
-            A
-          </span>
+          <AsetaLogo />
           <span className="text-lg font-extrabold tracking-tight text-forest">ASETA</span>
         </button>
 
