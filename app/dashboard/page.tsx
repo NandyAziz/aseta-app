@@ -50,7 +50,7 @@ const INITIAL_STATE: SavingsState = {
 
 // Friendly replies once the daily greet limit is reached.
 const PET_LINES_LIMIT = [
-  'Aku udah kekenjangan sapa hari ini, deh! 😴',
+  'Aku udah kekenyangan sapa hari ini, deh! 😴',
   'Batas sapa hari ini habis — tapi maskotmu tetap senang kok!',
   'Oke, cukup sapa buat hari ini. Yuk, tabung receh! 🐉',
 ] as const;

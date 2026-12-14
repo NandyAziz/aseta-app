@@ -47,9 +47,12 @@ export function HistoryView({ history }: Props) {
           <p className="text-xs font-semibold text-muted">Jumlah Transaksi</p>
           <p className="mt-1 text-2xl font-black tabular-nums text-forest">{history.length}</p>
         </div>
-        <div className="rounded-2xl border border-gold-200 bg-gold-50 p-4">
+        <div className="min-w-0 rounded-2xl border border-gold-200 bg-gold-50 p-4">
           <p className="text-xs font-semibold text-gold-700">Total Tabungan Terkumpul</p>
-          <p className="mt-1 text-2xl font-black tabular-nums text-forest">
+          <p
+            className="mt-1 block min-w-0 truncate text-lg font-black tabular-nums text-forest sm:text-2xl"
+            title={`Rp${formatRupiah(totalSaved)}`}
+          >
             Rp{formatRupiah(totalSaved)}
           </p>
         </div>

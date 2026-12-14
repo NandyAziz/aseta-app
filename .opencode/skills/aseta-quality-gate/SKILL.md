@@ -19,7 +19,9 @@ simulation — no backend, no real money.
   - `utils/aseta.ts` → `calculateRoundUp`, `getMascotLevel`, `getXpProgress`,
     `MAX_LEVEL`, `LEVEL_TARGETS`, `LEVEL_TITLES`.
   - Dashboard → `LEVEL_CUMULATIVE`, `GOLD_GRAM_PRICE`, `INITIAL_STATE`,
-    `normalizeState()`, `applyDailyReset()`, `buildGrowthSeries()`.
+    `normalizeState()`, `applyDailyReset()`.
+- The growth chart has no fabricated fallback series: it renders an explicit
+  empty state until at least 2 real `growth` snapshots exist.
 - If the code disagrees with the document (or the document is stale), STOP and
   report to the user — never silently pick one. Update `docs/architecture.md`
   after an intentional change.
@@ -28,31 +30,27 @@ simulation — no backend, no real money.
   localStorage keys (`aseta-savings-state`, `aseta_last_active_date`,
   `aseta_tour_completed`), or daily-reset/streak semantics.
 
-## 2. Beranda tab grid: 2 columns on desktop, compact on mobile
+## 2. Four distinct dashboard views under `components/aseta/`
 
-- Main structure in `app/dashboard/page.tsx`: `main` = 12-column grid
-  (`lg:grid-cols-12`) with TWO column wrappers — `lg:col-span-7` (left) and
-  `lg:col-span-5` (right). Per-card auto-placement (no wrapper) is FORBIDDEN
-  because it makes cards straddle row boundaries.
-- Column wrappers MUST be `flex flex-col gap-6` — never mix `gap-4` and `gap-6`.
-- The grid uses `items-start` so each column's height follows its own content.
-- Column contents:
-  - Left: mascot hero card (stage + total assets + XP bar), Portfolio
-    Allocation.
-  - Right: Daily Missions, Savings Projection, Daily Limit. ("Quick
-    Transactions" has ALREADY been removed from the Beranda feed at every
-    breakpoint — do not restore it; quick-deposit actions live only in the
-    "Scan" tab.)
+- `app/dashboard/page.tsx` renders only `components/aseta/dashboard.tsx`; it
+  holds state, handlers, shared modals and the toast — no tab markup.
+- Active Beranda lives in `components/aseta/home-view.tsx`: Hero Balance,
+  4 Quick Actions, the 60/40 `PortfolioCard`, `LockedGoal`, compact
+  `MascotSummary` and up to 4 recent activities with a "Lihat semua" link to
+  Riwayat.
+- The other tabs are `scan-view.tsx`, `history-view.tsx` and `evolve-view.tsx`.
+  `active` switches between them with a short `AnimatePresence` transition.
+  Do not reintroduce a single scroll page or the removed legacy shell (sidebar,
+  onboarding tour, `AnalyticsTabs`, QuickTransactions on Beranda).
+- Presentational UI stays in `components/aseta/` with pure props. The
+  `components/dashboard/` folder is legacy code and is not rendered by the
+  dashboard — do not build new Beranda UI there.
 - Uniform cards: `rounded-2xl border border-line bg-white p-4 sm:p-5`.
-- FORBIDDEN: elements that "float" outside a card, or dangling whitespace at
-  the bottom of a column.
-- Content meant for only one breakpoint is wrapped in
-  `<div className="hidden lg:block">` or `lg:hidden` — never stack `hidden`
-  with `flex` on the same element (CSS utility order is unpredictable).
-- Mobile: analytics are merged into a 2-tab widget (`AnalyticsTabs`); the daily
-  limit becomes a closed accordion.
-- Presentational cards stay in `components/dashboard/` (pure props) rather than
-  being moved back into `page.tsx`.
+- Guard against horizontal overflow: `w-full max-w-full overflow-x-hidden` at
+  the root, `min-w-0` on flex columns, and `w-full min-w-0 overflow-x-auto` on
+  chip rows.
+- Content meant for only one breakpoint uses `<div className="hidden lg:block">`
+  or `lg:hidden` — never stack `hidden` with `flex` on the same element.
 
 ## 3. Hydration safety: `isMounted` is mandatory
 
@@ -109,19 +107,16 @@ Keep every session cheap and reversible.
   v4, `framer-motion`, `lucide-react`, and the optional `@splinetool/*` packages.
   Adding a dependency (including a devDependency) requires explicit user
   permission — see §8 of `.agents/rules/aseta-coding-standards.md`.
-- **Never read `app/dashboard/page.tsx` in full** (~90 KB / ~1,930 lines). Read it
-  per tab with an explicit `offset`/`limit`, or grep for the section first:
-  - Beranda → offset ~1
-  - Scan → offset ~1388
-  - Riwayat → offset ~1540
-  - Evolusi → offset ~1628
-
-  Read one tab at a time, and never re-read a region you already have in
+- **Read views by component, not by line offset.** The page shell
+  `app/dashboard/page.tsx` holds only state, handlers, shared modals and the
+  toast. Visible UI is split across `components/aseta/dashboard.tsx`,
+  `home-view.tsx`, `scan-view.tsx`, `history-view.tsx` and `evolve-view.tsx`.
+  Open the single view file relevant to the task and stop there; grep for a
+  symbol before opening a larger file, and never re-read a region already in
   context.
-- **Prefer editing separate files** inside `components/` or
-  `components/dashboard/` over growing `app/dashboard/page.tsx`. New
-  presentational UI belongs in its own component with pure props; the page keeps
-  state, handlers, and layout wiring only.
+- **Prefer editing separate files** inside `components/aseta/` over growing the
+  page shell. New presentational UI belongs in its own component with pure props;
+  the page keeps state, handlers, and layout wiring only.
 - **Always run `npm run check` after every change** (typecheck + lint + build) and
   confirm it passes with 0 errors and 0 warnings before reporting completion. A
   change without a green `npm run check` is not done — see §5.

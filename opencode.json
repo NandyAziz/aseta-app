@@ -1,16 +1,17 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "openrouter/cohere/north-mini-code:free",
+  "model": "opencode/hy4-flash-free",
   "instructions": [
     "AGENTS.md",
-    "docs/architecture.md",
+    "PROJECT_STATE.md",
     ".agents/rules/aseta-coding-standards.md"
   ],
-  "permissions": {
-    "read": "allow",
-    "write": "allow",
-    "exec": "allow"
-  },
+  "permissions": [
+    { "action": "read", "resource": "*", "effect": "allow" },
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    { "action": "shell", "resource": "*", "effect": "allow" },
+    { "action": "external_directory", "resource": "*", "effect": "ask" }
+  ],
   "mcp": {
     "servers": {
       "playwright": {

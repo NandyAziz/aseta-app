@@ -27,8 +27,9 @@ export function PortfolioCard({ total, growth }: Props) {
   );
   const first = data[0]?.value ?? 0;
   // Show a rupiah difference instead of a percentage that could look inflated.
-  const growthLabel =
-    data.length >= 2 ? `+${rupiah(Math.max(0, total - first))}` : '+4,2% p.a';
+  // Fewer than two snapshots means there is no growth to report, so hide it.
+  const hasGrowth = data.length >= 2;
+  const growthLabel = hasGrowth ? `+${rupiah(Math.max(0, total - first))}` : '';
   const gold = Math.round(total * 0.6);
   const fund = total - gold;
 
@@ -39,7 +40,9 @@ export function PortfolioCard({ total, growth }: Props) {
           <h2 id="portfolio-title" className="text-sm font-semibold text-muted">Pertumbuhan Portofolio</h2>
           <p className="mt-1 flex items-baseline gap-2">
             <span className="text-2xl font-bold tabular-nums text-forest">{rupiah(total)}</span>
-            <span className="text-sm font-semibold text-brand tabular-nums">{growthLabel}</span>
+            {hasGrowth && (
+              <span className="text-sm font-semibold text-brand tabular-nums">{growthLabel}</span>
+            )}
           </p>
         </div>
         <span className="rounded-full bg-ivory px-3 py-1 text-xs font-semibold text-muted">7 snapshot terakhir</span>
@@ -48,7 +51,7 @@ export function PortfolioCard({ total, growth }: Props) {
       {data.length >= 2 ? (
         <div className="mt-4 h-48 md:h-56">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
+            <AreaChart accessibilityLayer data={data} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
               <defs>
                 <linearGradient id="asetaPortfolioFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.35} />
@@ -59,7 +62,7 @@ export function PortfolioCard({ total, growth }: Props) {
                 dataKey="label"
                 tickLine={false}
                 axisLine={false}
-                tick={{ fontSize: 11, fill: '#475569' }}
+                tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
                 interval="preserveStartEnd"
               />
               <YAxis hide domain={['dataMin - 500', 'dataMax + 500']} />
@@ -73,10 +76,27 @@ export function PortfolioCard({ total, growth }: Props) {
                 stroke="var(--color-brand)"
                 strokeWidth={2.5}
                 fill="url(#asetaPortfolioFill)"
-                activeDot={{ r: 5, fill: 'var(--color-brand)', stroke: '#fff', strokeWidth: 2 }}
+                activeDot={{ r: 5, fill: 'var(--color-brand)', stroke: 'var(--color-ivory)', strokeWidth: 2 }}
               />
             </AreaChart>
           </ResponsiveContainer>
+          <table className="sr-only">
+            <caption>Data pertumbuhan portofolio, maksimal tujuh snapshot terakhir</caption>
+            <thead>
+              <tr>
+                <th scope="col">Periode</th>
+                <th scope="col">Nilai</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((point) => (
+                <tr key={point.label}>
+                  <th scope="row">{point.label}</th>
+                  <td>{rupiah(point.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div className="mt-4 flex h-48 items-center justify-center rounded-2xl border border-dashed border-line bg-ivory text-center text-xs text-muted md:h-56">
@@ -86,8 +106,8 @@ export function PortfolioCard({ total, growth }: Props) {
 
       <div className="mt-5">
         <div className="flex h-2.5 overflow-hidden rounded-full" role="img" aria-label="Alokasi: 60% emas, 40% reksadana">
-          <div className="w-[60%] bg-linear-to-r from-gold to-gold-600" />
-          <div className="w-[40%] bg-linear-to-r from-brand to-brand-dark" />
+          <div className="w-3/5 bg-linear-to-r from-gold to-gold-600" />
+          <div className="w-2/5 bg-linear-to-r from-brand to-brand-dark" />
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl bg-gold-50 p-4 ring-1 ring-gold-100">

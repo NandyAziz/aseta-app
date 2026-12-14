@@ -142,8 +142,9 @@ see §12.
 ## 9. Permitted Libraries
 
 Only what is already installed in `package.json`: `framer-motion`,
-`lucide-react`, `canvas-confetti`. Exception: `@splinetool/*` — optional and
-disabled by default.
+`lucide-react`, `canvas-confetti`, `recharts` (^3.11.2 — chart in
+`components/aseta/portfolio-card.tsx`). Exception: `@splinetool/*` — optional
+and disabled by default.
 
 - `vitest` **may** be added as a devDependency for unit tests in `utils/`.
 - Audio uses the browser's built-in **Web Audio API** (`utils/sound.ts`) — no

@@ -128,9 +128,11 @@ export function EvolveView({ state, onClaimMission, onMascotTap }: Props) {
         <section aria-labelledby="missions-title" className="rounded-3xl border border-line bg-white p-5 md:p-6">
           <div className="flex items-center justify-between gap-2">
             <h2 id="missions-title" className="text-sm font-semibold text-muted">Misi Harian</h2>
-            <span className="flex items-center gap-1 text-xs font-bold text-gold-700">
-              <Sparkles className="size-3.5" aria-hidden /> Klaim XP-nya
-            </span>
+            {missions.some((mission) => mission.done && !mission.claimed) && (
+              <span className="flex items-center gap-1 text-xs font-bold text-gold-700">
+                <Sparkles className="size-3.5" aria-hidden /> Klaim XP-nya
+              </span>
+            )}
           </div>
           <div className="mt-3">
             <MissionList missions={missions} onClaim={onClaimMission} />

@@ -51,7 +51,7 @@ export function Dashboard({
   const remainingCap = Math.max(0, state.dailyCap - state.todaySavings);
 
   return (
-    <div className="min-h-dvh w-full max-w-full overflow-x-hidden bg-ivory pb-28 md:pb-10">
+    <div className="min-h-dvh w-full max-w-full overflow-x-hidden bg-ivory pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10">
       <TopNav
         streak={state.streak}
         level={mascot.level}

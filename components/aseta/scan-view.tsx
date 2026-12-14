@@ -54,7 +54,7 @@ function CameraFrame() {
           ? 'Izin kamera ditolak. Izinkan akses kamera di pengaturan browser lalu coba lagi.'
           : name === 'NotFoundError' || name === 'OverconstrainedError'
             ? 'Tidak ada kamera yang bisa diakses di perangkat ini.'
-            : 'Kamera gagal dimuat. Gunakan preset di sebelah kanan untuk tetap menabung.',
+            : 'Kamera gagal dimuat. Gunakan preset di panel Pembulatan QRIS untuk tetap menabung.',
       );
     }
   }
@@ -88,7 +88,7 @@ function CameraFrame() {
         {!isLive && (
           <div className="relative z-10 flex max-w-xs flex-col items-center px-6 text-center">
             <CameraOff className="h-8 w-8 text-emerald-300/70" aria-hidden />
-            <p className="mt-2 text-xs leading-snug text-emerald-100">
+            <p role="status" aria-live="polite" className="mt-2 text-xs leading-snug text-emerald-100">
               {status === 'starting'
                 ? 'Meminta izin kamera...'
                 : error || 'Arahkan kamera ke kode QRIS merchant untuk mulai.'}
@@ -122,7 +122,7 @@ function CameraFrame() {
       </button>
       <p className="mt-2 text-[11px] leading-snug text-muted">
         Kamera hanya untuk pratinjau simulasi — tidak ada transaksi nyata. Pembulatan receh
-        dilakukan lewat preset atau nominal manual di sebelah kanan.
+        dilakukan lewat preset atau nominal manual di panel Pembulatan QRIS.
       </p>
     </section>
   );

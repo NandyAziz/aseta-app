@@ -266,8 +266,9 @@ Shared rules:
   "Sisa limit hari ini" badge opens a compact panel that edits `state.dailyCap`
   through `handleSaveDailyCap()`. XP is added by `commitSavings()` (balance is XP).
 - `PortfolioCard` plots only real `growth` snapshots, splits `balance` 60/40
-  with `Math.round(balance * 0.6)`, and shows a rupiah growth difference (or
-  "+4,2% p.a" without snapshots). `RecentActivity` renders compact two-line
+  with `Math.round(balance * 0.6)`, and shows a rupiah growth difference only
+  when at least two snapshots exist; below that the badge is hidden (no
+  fallback percentage). `RecentActivity` renders compact two-line
   rows: merchant/transaction name as the title, then local `HH:mm` plus either
   "Setoran langsung" (direct deposit, gold Wallet icon) or the purchase and
   paid amounts (QRIS round-up, emerald Repeat icon), with the saved amount on
@@ -526,8 +527,8 @@ directly increases `balance` and pushes to `growth`, then sets the matching
   Makan Siang **12100** (all three are also used as simulator presets).
 - `history` is trimmed with `.slice(0, 50)`; `growth` is trimmed with
   `.slice(-7)` on every mutation.
-- Chart fallback `buildGrowthSeries(balance)`: 7 points, ~+1.1%/day gradient
-  toward the current balance; used when `growth.length < 2`.
+- The growth chart has no fabricated fallback series: it shows an explicit empty
+  state until at least 2 real `growth` snapshots exist.
 
 ---
 

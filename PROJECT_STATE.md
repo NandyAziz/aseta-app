@@ -5,12 +5,81 @@
 > evolves as assets accumulate. Stack: **Next.js 16 · React 19 · Tailwind v4 ·
 > TypeScript**.
 
-**Build status:** ✅ `tsc` 0 errors · `eslint` 0 errors/0 warnings · `npm run
-build` succeeds (static `/`)
+**Build status:** ✅ `npm run check` (typecheck + lint + build) — 0 errors /
+0 warnings; `next build` emits 8 static pages (including `/` and `/dashboard`)
 
 ---
 
 ## ✅ Completed Features
+
+### OpenCode V2 modular tooling & quality gates (2026-12-14)
+- [x] Global `~/.config/opencode/opencode.json` registers
+      `@tarquinen/opencode-dcp@latest`, `open-plan-annotator@latest` and
+      `envsitter-guard@latest`. The existing `rtk.ts` plugin auto-loads from
+      `plugins/` and was left untouched; no heavy MCP servers or parallel
+      multi-agent plugins were added (8 GB RAM constraint).
+- [x] Project `opencode.json` permissions migrated from the V1 object form to
+      the ordered V2 `permissions` array: `read`/`edit`/`shell` allow on `*`,
+      plus `external_directory` ask on `*` (accesses outside the project now
+      confirm). `opencode debug config` reports no schema warnings.
+- [x] `.opencode/plugins/auto-gate.ts` hooks `execute.after` for
+      `write`/`edit`/`patch` on `.ts`/`.tsx` under `app/` or `components/` and
+      appends `npx tsc --noEmit` diagnostics to the tool result so the agent
+      sees and fixes them. It uses the V2 SDK `@opencode/plugin` (the requested
+      `@opencode-ai/plugin` is V1-only); verified not to affect `npm run check`.
+- [x] `.opencode/agents/reviewer.md` is a read-only `subagent` that audits the
+      latest `git diff` against the coding standard, the `aseta-quality-gate`
+      skill and domain edge cases. Shell access is limited to `git diff*` and
+      `git status*`; `edit` and `subagent` are denied.
+- [x] Verified with `opencode debug config` / `opencode debug agents` and the
+      server log (all five plugins load, reviewer is registered, `envsitter_*`
+      and `annotate_plan` tools become available).
+
+### Mobile UI audit & repair (2026-12-14)
+- [x] **Contrast and touch targets** — `--color-gold-700` darkened to
+      `#92671e` (4.617:1 on `bg-gold-50`, WCAG AA); `top-nav.tsx` and
+      `hero-balance.tsx` icon buttons now use `size-11 … sm:size-9` (44×44 on
+      mobile); the goal lock toggle is `min-h-11 min-w-11 … self-center px-2`.
+      `components/aseta/aseta-logo.tsx:31` keeps `#F59E0B` amber-500 by
+      explicit request so it stays in sync with the PWA icons.
+- [x] **Overflow and safe area** — `history-view.tsx` total-savings card is
+      `min-w-0` with `truncate text-lg sm:text-2xl` and a `title` carrying the
+      full value; `dashboard.tsx` root padding became
+      `pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10` so the raised Scan
+      tab clears notched devices too.
+- [x] **Token cleanup** — stale `sky-*` in `locked-goal.tsx` →
+      `bg-emerald-50 text-brand ring-line`; raw hex in `app/globals.css` hover
+      border / slider track → `var(--color-sage)` / `var(--color-line)`;
+      Recharts tick/activeDot and the 60/40 bar → `var(--color-muted)`,
+      `var(--color-ivory)`, `w-3/5` / `w-2/5`.
+- [x] **Accessibility sweep (active dashboard views)** — camera status is
+      `role="status" aria-live="polite"`; the goal confirmation is an
+      always-mounted `role="group" aria-live="polite"` with conditional
+      `aria-labelledby`/`aria-describedby` (no `hidden`, so the live region is
+      registered before content is inserted); `AreaChart` uses
+      `accessibilityLayer` plus an `sr-only` data table, and every interactive
+      element in Beranda/Scan/Riwayat/Evolusi has a label, keyboard path and
+      44px target. Re-audit: 20/20, zero P0–P3, PASS.
+- [x] **Honest state and motion** — `PortfolioCard` hides the growth badge
+      below two snapshots (no `+4,2% p.a` fallback); the "Klaim XP-nya" badge
+      only renders when a mission is `done && !claimed`;
+      `home-view.tsx` uses `matchMedia('(prefers-reduced-motion: reduce)')`
+      for `scrollIntoView` and `locked-goal.tsx` uses
+      `motion-safe:transition-[width]`.
+- [x] **Copy and docs** — Scan fallback/helper copy is breakpoint-neutral
+      ("di panel Pembulatan QRIS"); `recharts@^3.11.2` is listed in coding
+      standard §9; `docs/architecture.md` and `PROJECT_STATE.md` no longer
+      claim a `+4,2% p.a` growth-chart fallback.
+- [x] **Standard alignment follow-ups** — `home-view.tsx` grid and both column
+      wrappers now use `gap-6` per coding-standard §10; the remaining raw hex
+      in `app/globals.css` slider thumb/track and scrollbar rules was replaced
+      with `var(--color-brand)`, `var(--color-line)`, `var(--color-slate-300)`
+      and `var(--color-slate-400)`; the `formatRupiah` JSDoc now documents the
+      >= 1 trillion compaction threshold and the UI-side `truncate` guard.
+- [x] **Verification** — `npm run check` green (0 errors/0 warnings);
+      `@ui-check` + impeccable audit improved 14/20 → 20/20, PASS;
+      `@reviewer` PASS with zero remaining findings. No new dependencies and
+      `package-lock.json` untouched.
 
 ### Transaction list, Evolusi guide & mobile footer polish (2026-12-02)
 - [x] `RecentActivity` uses the merchant/transaction name as the title (no more
@@ -24,7 +93,8 @@ build` succeeds (static `/`)
       (36×36 icon box on the left, title + short body on the right).
 - [x] The raw portfolio-figure disclaimer was replaced by one global
       "Mode Simulasi Edukasi" banner in `dashboard.tsx`, and the root now uses
-      `pb-28 md:pb-10` so the footer clears the mobile bottom tab bar.
+      `pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10` so the footer clears
+      the mobile bottom tab bar even with a notched safe-area inset.
 - [x] Final ASETA logo (fractional-circle / round-up geometry) applied through
       the reusable `components/aseta/aseta-logo.tsx` in both headers, with the
       same mark in `app/icon.svg` and a rasterized `app/favicon.ico` fallback —
@@ -81,8 +151,9 @@ build` succeeds (static `/`)
       `components/aseta/dashboard.tsx`, with the guarded `SavingsState` and
       parent handlers; Reset Data, Cairkan Dana and toast remain shared.
 - [x] Top nav and bottom tab bar both expose the same four destinations —
-      Beranda, Scan, Riwayat, Evolusi — implemented as smooth scrolls to section
-      ids in the single view (with `prefers-reduced-motion` fallback). The
+      Beranda, Scan, Riwayat, Evolusi — switching between separate view
+      components with a short `AnimatePresence` transition (with
+      `prefers-reduced-motion` fallback). The
       profile badge uses `<AsetaLogo />` instead of a letter placeholder.
 - [x] Mascot uses `getMascotLevel(balance).gif` (`/mascot1.gif`…
       `/mascot10.gif`), is tappable for the greet quest, and daily missions are
@@ -94,8 +165,8 @@ build` succeeds (static `/`)
       Successful round-ups add XP via `commitSavings()`.
 - [x] Locked goal edits the persisted `state.goal` and shows a one-step warning
       before unlocking or withdrawing. Portfolio shows the real 60/40 split,
-      real growth snapshots and a rupiah growth difference (or "+4,2% p.a"
-      instead of a misleading percentage). Activity rows show date, `HH:mm`,
+      real growth snapshots and a rupiah growth difference only when at least
+      two snapshots exist (no fallback percentage). Activity rows show date, `HH:mm`,
       purchase, total paid and round-up difference.
 
 ### Design Batch 2 — Color Consolidation & Honesty (design-critique round 2, 2026-11-12)
@@ -147,20 +218,25 @@ build` succeeds (static `/`)
       `aria-label`/`title`). Wired via `setActiveTab` in both usages.
 
 ### Application Core
-- [x] **Auto Round-Up** — rounds transactions up to the nearest thousand and
-      saves the difference.
+- [x] **Auto Round-Up** — rounds transactions up to the next multiple of
+      Rp5,000 and saves the difference.
 - [x] **Hero Mascot Stage** — a large mascot (gif per evolution level) with
       radial glow, sparkle particles, a golden level badge, and an altar with
       golden coins.
-- [x] **3 Mascot Evolution Stages** — Egg → Young Aseta → Independent Aseta
-      (`getMascotLevel` in `utils/aseta.ts`), with spring `AnimatePresence`
-      transitions.
+- [x] **One mascot GIF per level** — `/mascot1.gif` through `/mascot10.gif`,
+      condensed into 4 representative stages (Telur Aseta, Aseta Muda, Aseta
+      Dewasa, Aseta Legenda) by `getMascotLevel` in `utils/aseta.ts`.
 - [x] **Pet Speech Bubble** — random dialogue when the mascot is tapped
       (`PET_LINES`), with a bounce effect.
 - [x] **XP Evolution Progress Bar** — `h-6` emerald-teal gradient pill + glossy
       effect (`getXpProgress`), with dynamic "current / next XP" text per level.
 
 ### Financial (Fintech-grade)
+> Historical note: the cards below live in `components/dashboard/` and are not
+> imported by `app/` or `components/aseta/`; the active equivalents are in
+> `components/aseta/`. See the roadmap reconciliation item before treating these
+> as current behaviour.
+
 - [x] **"Total Tabungan & Aset" card** — the invested balance (identical to the
       60/40 allocation base) with return indicator "+Rp… (+4,2% p.a) bulan ini".
       On **mobile** the primary figure moves to the header badge (right of the
@@ -182,7 +258,7 @@ build` succeeds (static `/`)
       (☕ QRIS +100 XP · 🪙 Save ≥Rp5,000 +200 XP · 🐉 Greet Aseta 3× +50 XP) with
       a "Klaim XP" button and an automatic reset each new date. On **mobile**
       this card moves to the **"Evolusi" tab** (below the evolution card) and
-      Beranda only needs the shortcut chip `🎯 Misi Harian (n/3) →` that jumps to
+      Beranda only needs the shortcut chip `🎯 Misi Harian (n/3)` that jumps to
       that tab; on **desktop** the quest card stays in the Beranda right column
       and the chip is hidden.
 - [x] **Web Audio API SFX** — synthetic sound effects with no mp3 files (immune
@@ -190,24 +266,34 @@ build` succeeds (static `/`)
       tap/deposit/claim/level up).
 
 ### Realistic Financial Behaviour (Track 3)
+> Historical note: `GrowthChart` is in the unrendered `components/dashboard/`
+> folder; the active portfolio view uses `components/aseta/portfolio-card.tsx`
+> with Recharts. Liquidation is still wired through the current dashboard state.
+
 - [x] **Asset Liquidation Modal** — liquidate Gold/Mutual Funds/All from the
       portfolio back into the main Wallet Balance (with amount validation).
 - [x] **7-Day Growth Chart** — a responsive mini SVG line chart (`GrowthChart`).
 
 ### Onboarding & UX
-- [x] **Interactive Walkthrough / Onboarding Tour** — 4 steps (Hero Mascot →
-      Portfolio → XP Bar → Scan Button), `bg-black/75 z-40` backdrop + sharp
-      spotlight (`z-55` emerald ring) + modal tooltip (`z-60`) with a mini mascot
-      avatar. Status is stored in `localStorage` (`aseta_tour_completed`) and can
-      be replayed via the `?` button.
+> Historical note: the 4-step walkthrough (`aseta_tour_completed`, `z-55`
+> spotlight, `z-60` tooltip) was removed together with the legacy shell and no
+> tour code remains in `app/`. See the roadmap reconciliation item.
+
 - [x] **Hydration Safety** — every localStorage-based render is guarded by
       `isMounted` (via `useSyncExternalStore`) → no hydration mismatches.
 - [x] **Mobile Frame + Bottom Navbar** — `max-w-md` container, a single fixed
-      glassmorphism navbar (no double tabs), `pb-28` so content is not covered.
+      glassmorphism navbar (no double tabs), safe-area-aware root padding
+      (`pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-10`) so content is not
+      covered.
 
 ---
 
 ### Visual Polish & Micro-Interactions (Latest)
+> Historical note: `TiltStage`, the interactive egg and `playEggChirpSound`
+> belong to `components/HeroMascot3D.tsx`, which no route or active view
+> imports; the landing now uses GIFs and the QRIS simulator. Keep as history
+> until the roadmap reconciliation item decides whether to remove it.
+
 - [x] **Hero Stage Parallax Tilt** — `TiltStage` in `HeroMascot3D` tilts the
       entire stage content following the cursor (`perspective: 900` + spring).
 - [x] **Interactive Aseta Egg** — a "breathing" animation (CSS), a shake on
@@ -223,6 +309,11 @@ build` succeeds (static `/`)
       (shared by the landing page and the dashboard).
 
 ### Responsive Layout (Latest)
+> Historical note: the extracted `components/dashboard/` cards are legacy and
+> unrendered; the active dashboard uses `components/aseta/`. The chart
+> implementation below describes the legacy `GrowthChart`, not the active
+> Recharts `PortfolioCard`. See the roadmap reconciliation item.
+
 - [x] **2-column desktop grid** — `lg:grid-cols-12`: left column 7 (mascot hero
       card + total assets + Portfolio Allocation), right column 5 (Misi Hari Ini
       → Proyeksi Tabungan → Batas Harian). Misi Hari Ini appears in the right
@@ -274,7 +365,7 @@ build` succeeds (static `/`)
       "Bayar"), so `handleQuickSave` and `QUICK_PRESETS` stay in use.
 - [x] **Daily Limit becomes an accordion on mobile** — closed by default, with
       the usage summary still visible in the header.
-- [x] **Validated daily-limit input** — `maxLength={8}`, digits only, clamped by
+- [x] **Validated daily-limit input** — `maxLength={10}`, digits only, clamped by
       `clampDailyCap()`; it never overflows the card.
 
 ## 📋 Next Tasks (Roadmap)
@@ -294,15 +385,31 @@ build` succeeds (static `/`)
       transactions) so the 7-day chart is more accurate.
 - [ ] **Level-up confetti animation** — extend the visual effect when the mascot
       evolves (level up).
-- [ ] **Accessibility** — ensure every interactive element has an ARIA label and
-      keyboard focus.
+- [ ] **Extend the accessibility sweep beyond the active dashboard views** —
+      the 20/20 audit covered `components/aseta/` at 390×844 only; the landing
+      page and the legacy `components/dashboard/` folder were not audited.
+- [ ] **Align the Scan panel wording** — the fallback/helper copy says
+      "Pembulatan QRIS" while the `qris-roundup.tsx` heading is "QRIS Round-Up";
+      confirm one canonical label (the user-requested copy is kept for now).
 
 ### Low Priority / Exploration
 - [ ] **Unit tests** — add tests for `utils/aseta.ts` (round-up, level, XP).
 - [ ] **Re-run onboarding after a feature update** — tour versioning
-      (`aseta_tour_v2`).
+      (`aseta_tour_v2`). The tour itself is currently removed, so this depends on
+      the reconciliation item below.
 - [ ] **Dynamic gold price & return** — source it from simulated data/API rather
       than constants.
+- [ ] **Reconcile stale feature sections** — "Application Core" (Hero Mascot
+      Stage), "Visual Polish & Micro-Interactions", "Financial", "Realistic
+      Financial Behaviour", "Onboarding & UX" (walkthrough) and "Responsive
+      Layout" describe `components/HeroMascot3D.tsx`, `components/dashboard/*`
+      or the removed tour; none are imported by the active routes. Decide to
+      remove or explicitly relabel them as legacy.
+- [ ] **Consolidate chart screen-reader text** — `portfolio-card.tsx` renders
+      both Recharts `accessibilityLayer` and an `sr-only` data table; keep one
+      canonical source if the duplication proves verbose.
+- [ ] **Align chip-row guidance** — `history-view.tsx` uses `flex-wrap` (safe)
+      while §10 prescribes `w-full min-w-0 overflow-x-auto`; align doc or code.
 
 ---
 
@@ -315,3 +422,7 @@ build` succeeds (static `/`)
   (verified against the code).
 - `AGENTS.md` — agent context summary (below the nextjs-agent-rules block).
 - `opencode.json` — the list of instructions loaded by the agent.
+- `.opencode/plugins/auto-gate.ts` — post-edit typecheck hook for TypeScript files
+  under `app/` and `components/`.
+- `.opencode/agents/reviewer.md` — read-only diff auditor used for handoff
+  verification.

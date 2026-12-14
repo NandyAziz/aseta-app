@@ -76,7 +76,7 @@ export function TopNav({ streak, level, active, onReset, onNavigate }: Props) {
             onClick={onReset}
             aria-label="Reset semua data"
             title="Reset Data"
-            className="flex size-9 min-h-11 items-center justify-center rounded-full border border-line bg-white text-muted transition-colors hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:min-h-0"
+            className="flex size-11 items-center justify-center rounded-full border border-line bg-white text-muted transition-colors hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-9"
           >
             <RotateCcw className="size-4" aria-hidden />
           </button>

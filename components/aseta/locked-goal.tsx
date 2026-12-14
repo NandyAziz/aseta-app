@@ -111,7 +111,7 @@ export function LockedGoal({ goal, saved, onUpdateGoal, onLiquidate }: Props) {
       ) : (
         <>
           <div className="mt-4 flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-2xl bg-sky-50 text-sky-600 ring-1 ring-sky-100">
+            <span className="flex size-11 items-center justify-center rounded-2xl bg-emerald-50 text-brand ring-1 ring-line">
               <Smartphone className="size-5" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
@@ -139,7 +139,7 @@ export function LockedGoal({ goal, saved, onUpdateGoal, onLiquidate }: Props) {
             aria-label="Progres kantong"
           >
             <div
-              className="h-full rounded-full bg-linear-to-r from-brand to-sage transition-[width] duration-500"
+              className="h-full rounded-full bg-linear-to-r from-brand to-sage motion-safe:transition-[width] motion-safe:duration-500"
               style={{ width: `${Math.max(progress.percent, 2)}%` }}
             />
           </div>
@@ -153,7 +153,7 @@ export function LockedGoal({ goal, saved, onUpdateGoal, onLiquidate }: Props) {
               <button
                 type="button"
                 onClick={handleLockToggle}
-                className="font-semibold text-muted underline-offset-4 hover:text-forest hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                className="flex min-h-11 min-w-11 -mx-2 items-center justify-center self-center px-2 font-semibold text-muted underline-offset-4 hover:text-forest hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 {goal.locked ? 'Buka Kunci' : 'Kunci Lagi'}
               </button>
@@ -169,38 +169,47 @@ export function LockedGoal({ goal, saved, onUpdateGoal, onLiquidate }: Props) {
         </>
       )}
 
-      {warning && (
-        <div role="alertdialog" aria-labelledby="goal-warning-title" className="mt-4 rounded-2xl border border-gold-200 bg-gold-50 p-4">
-          <p id="goal-warning-title" className="text-sm font-bold text-forest">
-            {warning === 'unlock' ? 'Buka kunci kantong?' : 'Cairkan dana kantong?'}
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            {warning === 'unlock'
-              ? 'Kantong ini melindungi tabunganmu dari belanja impulsif. Buka kunci hanya jika kamu benar-benar ingin mengubahnya.'
-              : 'Pencairan memindahkan dana dari portofolio kembali ke dompet. Ini hanya simulasi — tidak ada uang sungguhan yang berpindah.'}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => setWarning(null)}
-              className="min-h-11 flex-1 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-muted transition-colors hover:bg-ivory sm:min-h-0"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (warning === 'unlock') onUpdateGoal({ locked: false });
-                else onLiquidate();
-                setWarning(null);
-              }}
-              className="min-h-11 flex-1 rounded-xl bg-brand px-3 text-xs font-bold text-white transition-colors hover:bg-brand-dark sm:min-h-0"
-            >
-              {warning === 'unlock' ? 'Ya, buka kunci' : 'Ya, lanjutkan'}
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Keep the live region mounted so inserting the confirmation is announced. */}
+      <div
+        role="group"
+        aria-live="polite"
+        aria-labelledby={warning ? 'goal-warning-title' : undefined}
+        aria-describedby={warning ? 'goal-warning-desc' : undefined}
+        className={warning ? 'mt-4 rounded-2xl border border-gold-200 bg-gold-50 p-4' : undefined}
+      >
+        {warning && (
+          <>
+            <p id="goal-warning-title" className="text-sm font-bold text-forest">
+              {warning === 'unlock' ? 'Buka kunci kantong?' : 'Cairkan dana kantong?'}
+            </p>
+            <p id="goal-warning-desc" className="mt-1 text-xs leading-relaxed text-muted">
+              {warning === 'unlock'
+                ? 'Kantong ini melindungi tabunganmu dari belanja impulsif. Buka kunci hanya jika kamu benar-benar ingin mengubahnya.'
+                : 'Pencairan memindahkan dana dari portofolio kembali ke dompet. Ini hanya simulasi — tidak ada uang sungguhan yang berpindah.'}
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setWarning(null)}
+                className="min-h-11 flex-1 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-muted transition-colors hover:bg-ivory sm:min-h-0"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (warning === 'unlock') onUpdateGoal({ locked: false });
+                  else onLiquidate();
+                  setWarning(null);
+                }}
+                className="min-h-11 flex-1 rounded-xl bg-brand px-3 text-xs font-bold text-white transition-colors hover:bg-brand-dark sm:min-h-0"
+              >
+                {warning === 'unlock' ? 'Ya, buka kunci' : 'Ya, lanjutkan'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }

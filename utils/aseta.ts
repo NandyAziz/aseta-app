@@ -17,9 +17,10 @@ export const MAX_DAILY_CAP = 10_000_000;
 
 /**
  * Formats an amount as Indonesian rupiah text with guards:
- * invalid values (NaN/Infinity/blank) become "0", negative values are
- * clamped to 0, and very large amounts (≥ 1 trillion) are written in
- * compact form (e.g. "Rp1,2 T") so text never overflows the UI.
+ * non-finite values become "0", negative values are clamped to 0, and only
+ * amounts >= 1 trillion use compact notation (e.g. "Rp1,2 T"). Smaller
+ * amounts keep full separators, so narrow containers (e.g. the Riwayat total
+ * card) apply `truncate` in the UI instead of relying on this helper.
  *
  * Used by every amount display — including the "Batas Harian" card.
  */

@@ -21,7 +21,7 @@ export function HeroBalance({ total, wallet }: Props) {
           type="button"
           onClick={() => setHidden((h) => !h)}
           aria-label={hidden ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-          className="flex size-8 min-h-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:min-h-0"
+          className="flex size-11 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:size-9"
         >
           {hidden ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
         </button>
