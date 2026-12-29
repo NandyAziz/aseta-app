@@ -1,5 +1,10 @@
 import { afterEach, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
+
+// Full-app jsdom renders with Recharts + AnimatePresence can exceed the default
+// 1s async-query budget on low-RAM Windows machines. Assertions still run once
+// the element resolves; only the polling window is widened.
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();

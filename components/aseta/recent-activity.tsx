@@ -46,11 +46,11 @@ function ActivityRow({
       <span className={`flex size-9 shrink-0 items-center justify-center rounded-full ${tint}`}>
         <Icon className="size-4" strokeWidth={1.75} aria-hidden />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 select-text">
         <p className="truncate text-[13px] font-medium text-ink">{activity.title}</p>
         <p className="truncate text-[11px] text-ink-muted tabular-nums">{subtitle}</p>
       </div>
-      <div className="flex shrink-0 flex-col items-end">
+      <div className="flex shrink-0 flex-col items-end select-text">
         <span
           className={`text-[13px] font-semibold tabular-nums ${isLiquidation ? 'text-ink' : 'text-brand'}`}
         >

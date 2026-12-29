@@ -76,7 +76,7 @@ export function BottomSheet({
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 32, opacity: 0 }}
         transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-        className={`w-full max-w-[430px] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-hairline bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-0 outline-none ${className}`}
+        className={`safe-bottom-sheet sheet-safe w-full max-w-[430px] rounded-t-3xl border-t border-hairline bg-surface px-5 pt-0 outline-none ${className}`}
       >
         <div
           data-testid="sheet-handle"

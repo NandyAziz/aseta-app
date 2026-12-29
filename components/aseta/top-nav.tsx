@@ -30,7 +30,7 @@ const TAB_TITLES: Record<AsetaTab, string> = {
 
 export function TopNav({ streak, level, active, onNavigate, onBack }: Props) {
   return (
-    <header className="sticky top-0 z-30 border-b border-hairline bg-surface pt-[env(safe-area-inset-top)]">
+    <header className="safe-top sticky top-0 z-30 border-b border-hairline bg-surface">
       <div className="flex h-14 items-center justify-between gap-2 px-3">
         <div className="flex min-w-0 flex-1 items-center gap-1">
           {active !== 'home' ? (

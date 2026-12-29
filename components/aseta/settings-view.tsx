@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Download,
@@ -42,6 +42,7 @@ type Props = {
   onImportJson: (text: string, byteLength: number) => ImportResult;
   onExportCsv: () => boolean;
   onReset: () => void;
+  backHandlerRef?: { current: (() => boolean) | null };
 };
 
 type PinMode = 'create' | 'change' | 'disable';
@@ -165,6 +166,7 @@ export function SettingsView({
   onImportJson,
   onExportCsv,
   onReset,
+  backHandlerRef,
 }: Props) {
   // Null override follows the live state (e.g. after JSON import); typing stores a draft.
   const [capDraftOverride, setCapDraftOverride] = useState<string | null>(null);
@@ -178,6 +180,21 @@ export function SettingsView({
     null,
   );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const ref = backHandlerRef;
+    if (!ref) return;
+    ref.current = () => {
+      if (pinMode) {
+        setPinMode(null);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      ref.current = null;
+    };
+  }, [pinMode, backHandlerRef]);
 
   const pinEnabled = state.pinConfig?.enabled === true;
   const destinations = state.payoutDestinations ?? [];

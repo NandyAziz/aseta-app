@@ -183,6 +183,7 @@ describe('receipt detail sheet', () => {
       document.execCommand = vi.fn().mockReturnValue(false);
       render(<AsetaApp />);
       await go('Riwayat');
+      await screen.findByText('Hari Ini');
       await user.click(await screen.findByRole('button', { name: /Lihat resi Kopi Kenangan/ }));
       const dialog = await screen.findByRole('dialog', { name: 'Resi Transaksi' });
       await user.click(within(dialog).getByRole('button', { name: 'Salin No. Referensi' }));
@@ -678,6 +679,8 @@ describe('QRIS undo and sheet gestures', () => {
     seed({ balance: 1800, goldBalance: 1080, mutualFundBalance: 720, history: [makeTx()] });
     render(<AsetaApp />);
     await go('Riwayat');
+    // Wait for the time-based grouping effect so the row DOM is stable.
+    await screen.findByText('Hari Ini');
     await userEvent.click(await screen.findByRole('button', { name: /Lihat resi Kopi Kenangan/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Resi Transaksi' });
     const handle = screen.getByTestId('sheet-handle');

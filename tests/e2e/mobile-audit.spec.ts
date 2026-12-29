@@ -90,7 +90,8 @@ async function assertNoOverflow(page: import('@playwright/test').Page, label: st
 test('mobile overflow audit and screenshots', async ({ page }) => {
   test.setTimeout(90_000);
   page.setDefaultTimeout(5_000);
-  page.setDefaultNavigationTimeout(15_000);
+  // Dev-server compilation of /dashboard can be slow on a cold low-RAM Windows host.
+  page.setDefaultNavigationTimeout(45_000);
   mkdirSync(OUT, { recursive: true });
   const consoleErrors: string[] = [];
   page.on('console', msg => {
@@ -99,7 +100,8 @@ test('mobile overflow audit and screenshots', async ({ page }) => {
   page.on('pageerror', error => consoleErrors.push(error.message));
 
   await page.addInitScript(state => {
-    if (window.location.pathname !== '/dashboard') return;
+    // `trailingSlash: true` serves /dashboard/ in dev and static export.
+    if (!window.location.pathname.startsWith('/dashboard')) return;
     window.localStorage.setItem('aseta-savings-state', JSON.stringify(state));
     window.localStorage.setItem('aseta_last_active_date', state.lastActiveDate);
   }, richState());
@@ -111,6 +113,10 @@ test('mobile overflow audit and screenshots', async ({ page }) => {
   // viewports; hide it so the audit measures the app, not the dev overlay.
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
   await expect(page.getByText('Total Aset', { exact: true }).first()).toBeVisible();
+  // The mount effect stamps history state; wait for hydration before clicking.
+  await page.waitForFunction(
+    () => (window.history.state as { asetaTab?: string } | null)?.asetaTab === 'home',
+  );
   await page.screenshot({ path: `${OUT}/beranda-clean-390.png` });
 
   const tabBar = () => page.getByRole('navigation', { name: 'Tab bawah' });

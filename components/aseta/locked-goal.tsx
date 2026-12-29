@@ -9,6 +9,7 @@ import {
 } from '@/utils/aseta';
 import { rupiah } from '@/lib/aseta';
 import { PIN_DISCLAIMER } from '@/utils/pin';
+import { triggerHaptic } from '@/lib/native';
 import type { SavingsGoal } from '@/types';
 import { cn } from '@/lib/utils';
 import { useModalA11y } from './use-modal-a11y';
@@ -23,6 +24,7 @@ type Props = {
   onLiquidate: () => void;
   pinEnabled?: boolean;
   verifyPin?: (pin: string) => Promise<boolean>;
+  backHandlerRef?: { current: (() => boolean) | null };
 };
 
 type Warning = 'unlock' | 'withdraw' | 'delete' | 'pin' | null;
@@ -43,6 +45,7 @@ export function LockedGoal({
   onLiquidate,
   pinEnabled = false,
   verifyPin,
+  backHandlerRef,
 }: Props) {
   const [formMode, setFormMode] = useState<FormMode>(null);
   const [nameDraft, setNameDraft] = useState('');
@@ -63,6 +66,21 @@ export function LockedGoal({
   const showingForm = formMode === 'create' || (formMode === 'edit' && goal !== null);
 
   useModalA11y(warning !== null, () => setWarning(null), sheetRef);
+
+  useEffect(() => {
+    const ref = backHandlerRef;
+    if (!ref) return;
+    ref.current = () => {
+      if (warning !== null) {
+        setWarning(null);
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      ref.current = null;
+    };
+  }, [warning, backHandlerRef]);
 
   useEffect(() => {
     if (showingForm) {
@@ -140,8 +158,12 @@ export function LockedGoal({
 
   function handleLockToggle() {
     // Unlocking needs the warning sheet; relocking is a harmless reversal.
-    if (goal?.locked) setWarning('unlock');
-    else onUpdateGoal({ locked: true });
+    if (goal?.locked) {
+      setWarning('unlock');
+    } else {
+      onUpdateGoal({ locked: true });
+      void triggerHaptic('success');
+    }
   }
 
   async function handleUnlockPin(pin: string): Promise<boolean> {
@@ -150,6 +172,7 @@ export function LockedGoal({
     if (!ok) return false;
     onUpdateGoal({ locked: false });
     setWarning(null);
+    void triggerHaptic('success');
     return true;
   }
 
@@ -160,6 +183,7 @@ export function LockedGoal({
         return;
       }
       onUpdateGoal({ locked: false });
+      void triggerHaptic('success');
     } else if (warning === 'delete') {
       onDeleteGoal();
       resetForm();
@@ -429,7 +453,7 @@ export function LockedGoal({
               aria-modal="true"
               aria-labelledby="goal-warning-title"
               aria-describedby="goal-warning-desc"
-              className="animate-sheet-up w-full max-w-[430px] rounded-t-3xl bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-3"
+              className="animate-sheet-up safe-bottom-sheet sheet-safe w-full max-w-[430px] rounded-t-3xl bg-surface px-5 pt-3"
             >
               <div aria-hidden className="mx-auto h-1 w-9 rounded-full bg-hairline-strong" />
               <div className="mt-3 flex items-start justify-between gap-3">

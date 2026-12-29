@@ -282,3 +282,18 @@ Existing assertions were preserved except where the approved UX intentionally ch
 | Scan hides bottom tab bar | `tests/e2e/mobile-audit.spec.ts`, `tests/e2e/features.spec.ts` | Bottom navigation is asserted absent on Scan/Pengaturan and present again on Beranda/Riwayat/Evolusi; Back returns to Beranda. |
 | New flows only | `tests/flow/features.test.tsx`, `tests/e2e/features.spec.ts`, `tests/unit/state.test.ts` | Added coverage for receipts, review/PIN, settings, atomic import/export, QRIS undo, saved destinations, swipe sheets, mobile overflow and screenshots. No existing assertions were loosened or deleted. |
 | Test timeout/overlay | `tests/e2e/mobile-audit.spec.ts` | Hides the Next.js dev `<nextjs-portal>` overlay in test only because it overlaps the bottom-left fixed tab at 390px; no product code changed for this. |
+
+---
+
+## 18. Capacitor 9 Android Packaging Rules (2026-12-29)
+
+| # | Rule |
+|---|---|
+| R18.1 | **Web-safe native code:** every Capacitor plugin call lives in `lib/native.ts` behind `Capacitor.isNativePlatform()` and `try/catch`; web, SSR/static export, jsdom and Playwright must only see no-op promises. `tests/unit/native.test.ts` locks the web fallbacks. |
+| R18.2 | **Static export contract:** `next.config.ts` keeps `output: "export"`, `images.unoptimized`, `trailingSlash: true`; `app/manifest.ts` must keep `dynamic = "force-static"`; `out/` is the Capacitor `webDir`. `cacheComponents`/`partialPrefetching` stay removed (Next 16 static export rejects PPR). |
+| R18.3 | **Android back hierarchy:** receipt sheet → liquidation step back/close → deposit/reset → Locked Goal warning/PIN → settings PIN sheet → home from any subview → `App.exitApp()` only from a clean Beranda. |
+| R18.4 | **Native config guardrails:** `id.aseta.app`, `appName: 'ASETA'`, `server.androidScheme: 'https'`, `SystemBars` `insetsHandling: 'css'` + `initialViewportFitValueHint: 'cover'` + `style: 'DARK'`, `SplashScreen` `#0F5C46` + `launchAutoHide: false`. Do not introduce deprecated `@capacitor/status-bar` APIs, `adjustMarginsForEdgeToEdge`, or `Keyboard.resizeOnFullScreen`. |
+| R18.5 | **Safe areas, keyboard & system bars:** use `var(--safe-area-inset-top, env(safe-area-inset-top, 0px))` and `var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))` via the `.safe-*` helpers; sheets keep `.sheet-safe` max-height scrolling. Chrome (`nav`/`button`) is non-selectable; inputs, receipt references and activity text stay selectable. The dark Scan QRIS viewfinder uses `SystemBarsStyle.Dark` (light icons); every other light tab restores `SystemBarsStyle.Light` (dark icons). Camera access is declared in the Capacitor manifest alongside `INTERNET` with `android.hardware.camera` marked not required. |
+| R18.6 | **Storage:** `localStorage` remains the synchronous source of truth; Preferences mirroring is best-effort after successful storage writes and restore only runs on native when `localStorage` is empty. Domain schema, pins and localStorage keys are unchanged. |
+| R18.7 | **CI-only Android builds:** never run Gradle/Android Studio/emulators locally; `.github/workflows/android-apk.yml` builds the debug APK on `ubuntu-latest` (Node 24, Java 21). Signing secrets must never be committed. |
+| R18.8 | **Test stabilization:** Vitest `testTimeout: 15s`, RTL `asyncUtilTimeout: 5s`, and mobile-audit hydration/trailingSlash waits only widen timing on low-RAM Windows; assertions and test coverage are unchanged. `tests/e2e/mobile-audit.spec.ts` matches `/dashboard` with `startsWith` because `trailingSlash: true` serves `/dashboard/`. |

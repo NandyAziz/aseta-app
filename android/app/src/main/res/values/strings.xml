@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ASETA</string>
+    <string name="title_activity_main">ASETA</string>
+    <string name="package_name">id.aseta.app</string>
+    <string name="custom_url_scheme">id.aseta.app</string>
+</resources>

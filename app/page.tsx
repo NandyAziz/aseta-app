@@ -64,7 +64,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink antialiased">
       {/* Top bar */}
-      <header className="sticky top-0 z-30 border-b border-hairline bg-surface pt-[env(safe-area-inset-top)]">
+      <header className="safe-top sticky top-0 z-30 border-b border-hairline bg-surface">
         <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link href="/" className="flex min-h-11 items-center gap-2" aria-label="ASETA beranda">
             <AsetaLogo className="size-8" />
@@ -253,7 +253,7 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="border-t border-hairline bg-surface">
-        <div className="mx-auto flex w-full max-w-5xl flex-col items-start justify-between gap-2 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6 sm:flex-row sm:items-center sm:px-6">
+        <div className="safe-frame-plain mx-auto flex w-full max-w-5xl flex-col items-start justify-between gap-2 px-4 pt-6 sm:flex-row sm:items-center sm:px-6">
           <p className="text-[11px] text-ink-muted">© 2026 ASETA — Naga Penjelajah Asetmu</p>
           <p className="flex items-center gap-1.5 text-[11px] text-ink-muted">
             <Lock className="size-3" strokeWidth={1.75} aria-hidden />

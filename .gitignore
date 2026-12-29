@@ -43,3 +43,13 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local audit artifacts
+/tmp/
+
+# android / capacitor build outputs and signing material
+android/app/build/
+android/.gradle/
+android/build/
+*.jks
+*.keystore

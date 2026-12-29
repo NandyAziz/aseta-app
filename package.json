@@ -14,6 +14,13 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3",
     "@splinetool/react-spline": "^4.1.0",
     "@splinetool/runtime": "^2.0.75",
     "canvas-confetti": "^1.9.4",
@@ -29,6 +36,7 @@
     "tailwind-merge": "^3.7.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "^4",
     "@testing-library/react": "^16.3.3",

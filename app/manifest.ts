@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+export const dynamic = "force-static";
+
 /**
  * Web App Manifest — tells the browser ASETA can be installed as a PWA via the
  * "Install app" menu on Chrome/Edge Android. Next.js exposes this convention

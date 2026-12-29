@@ -44,6 +44,8 @@ type Props = {
   onExportJson: () => boolean;
   onImportJson: (text: string, byteLength: number) => { ok: true } | { ok: false; error: string };
   onExportCsv: () => boolean;
+  lockedGoalBackRef?: { current: (() => boolean) | null };
+  settingsBackRef?: { current: (() => boolean) | null };
 };
 
 /**
@@ -78,6 +80,8 @@ export function Dashboard({
   onExportJson,
   onImportJson,
   onExportCsv,
+  lockedGoalBackRef,
+  settingsBackRef,
 }: Props) {
   const reduceMotion = useReducedMotion();
   const mascot = getMascotLevel(state.totalXp);
@@ -94,9 +98,7 @@ export function Dashboard({
     <div className="min-h-dvh w-full bg-canvas text-ink">
       <div
         className={`mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-hidden bg-canvas sm:border-x sm:border-hairline ${
-          showTabBar
-            ? 'pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-0'
-            : 'pb-[calc(1.5rem+env(safe-area-inset-bottom))]'
+          showTabBar ? 'safe-frame-tabbar' : 'safe-frame-plain'
         }`}
       >
         <TopNav
@@ -127,6 +129,7 @@ export function Dashboard({
                   onShowReceipt={onShowReceipt}
                   pinEnabled={pinEnabled}
                   verifyPin={verifyPin}
+                  backHandlerRef={lockedGoalBackRef}
                 />
               )}
               {active === 'scan' && (
@@ -166,6 +169,7 @@ export function Dashboard({
                   onImportJson={onImportJson}
                   onExportCsv={onExportCsv}
                   onReset={onReset}
+                  backHandlerRef={settingsBackRef}
                 />
               )}
             </motion.div>

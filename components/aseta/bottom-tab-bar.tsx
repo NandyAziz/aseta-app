@@ -19,7 +19,7 @@ export function BottomTabBar({ active, onNavigate }: Props) {
   return (
     <nav
       aria-label="Tab bawah"
-      className="fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[430px] border-t border-hairline bg-surface pb-[max(0.4rem,env(safe-area-inset-bottom))] md:hidden"
+      className="safe-tabbar fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[430px] border-t border-hairline bg-surface md:hidden"
     >
       <ul className="flex items-end justify-between px-2 pt-2">
         {TABS.map(({ id, label, icon: Icon, primary }) => {

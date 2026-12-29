@@ -118,7 +118,7 @@ export function ReceiptSheet({ tx, onClose }: Props) {
 
       <dl className="divide-y divide-hairline border-b border-hairline text-xs">
         <DetailRow label="No. Referensi">
-          <span className="break-all">{reference}</span>
+          <span className="select-text break-all">{reference}</span>
         </DetailRow>
         <DetailRow label="Tanggal & Waktu (WIB)">{transactionDateTime(tx)}</DetailRow>
         <DetailRow label="Jenis Transaksi">{transactionTypeLabel(tx)}</DetailRow>

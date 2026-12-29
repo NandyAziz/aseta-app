@@ -20,6 +20,7 @@ type Props = {
   onShowReceipt?: (tx: Transaction) => void;
   pinEnabled?: boolean;
   verifyPin?: (pin: string) => Promise<boolean>;
+  backHandlerRef?: { current: (() => boolean) | null };
 };
 
 /** Account-style Beranda view: flat surface sections separated by canvas gaps. */
@@ -34,6 +35,7 @@ export function HomeView({
   onShowReceipt,
   pinEnabled = false,
   verifyPin,
+  backHandlerRef,
 }: Props) {
   const activities: Activity[] = activitiesFromHistory(state.history);
 
@@ -71,6 +73,7 @@ export function HomeView({
         onLiquidate={onLiquidate}
         pinEnabled={pinEnabled}
         verifyPin={verifyPin}
+        backHandlerRef={backHandlerRef}
       />
       <RecentActivity
         items={activities}

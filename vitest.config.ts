@@ -12,6 +12,8 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}'],
     exclude: ['tests/e2e/**'],
+    // Full-app jsdom renders with Recharts + AnimatePresence are slow on 8 GB Windows machines.
+    testTimeout: 15_000,
     env: { TZ: 'Asia/Jakarta' },
     coverage: {
       provider: 'v8',

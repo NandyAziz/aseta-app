@@ -1,0 +1,68 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK platform 37
+        run: sdkmanager "platforms;android-37"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static web export
+        run: npm run build
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Assemble debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aseta-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+# Signed release APK notes (do not commit signing secrets):
+# 1. Create a keystore locally, then add the base64 keystore and passwords as
+#    GitHub Actions secrets (e.g. ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS,
+#    ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_PASSWORD).
+# 2. In a release workflow, decode the keystore into a temp file, expose the
+#    signing properties to Gradle, and run `./gradlew assembleRelease`.
+# 3. Capacitor 9 enables R8 (`minifyEnabled`) for release builds by default.
+#    Test the release APK on a physical Android device before distributing it;
+#    if a plugin reflection path is stripped, add a keep rule instead of
+#    disabling minification globally.

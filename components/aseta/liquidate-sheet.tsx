@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, X } from 'lucide-react';
 import {
   computeLiquidationSplit,
@@ -10,6 +10,7 @@ import {
   sanitizeBankName,
 } from '@/utils/aseta';
 import { copyText } from '@/utils/clipboard';
+import { triggerHaptic } from '@/lib/native';
 import type { PayoutDestination, SavingsState, Transaction } from '@/types';
 import { BottomSheet } from './bottom-sheet';
 import { PinPad } from './pin-pad';
@@ -38,6 +39,7 @@ type Props = {
   onExecute: (input: ExecuteLiquidationInput) => ExecuteLiquidationResult;
   verifyPin: (pin: string) => Promise<boolean>;
   onShowReceipt: (tx: Transaction) => void;
+  backHandlerRef?: { current: (() => boolean) | null };
 };
 
 const TARGETS: { id: Target; label: string }[] = [
@@ -54,6 +56,7 @@ export function LiquidateSheet({
   onExecute,
   verifyPin,
   onShowReceipt,
+  backHandlerRef,
 }: Props) {
   const [step, setStep] = useState<Step>('detail');
   const [target, setTarget] = useState<Target>(() => {
@@ -158,6 +161,7 @@ export function LiquidateSheet({
     setResultTx(outcome.tx);
     setError('');
     setStep('success');
+    void triggerHaptic('success');
     return true;
   }
 
@@ -207,6 +211,28 @@ export function LiquidateSheet({
     }
     onClose();
   }
+
+  useEffect(() => {
+    const ref = backHandlerRef;
+    if (!ref) return;
+    ref.current = () => {
+      if (step === 'pin') {
+        setError('');
+        setStep('review');
+        return true;
+      }
+      if (step === 'review') {
+        setError('');
+        setStep('detail');
+        return true;
+      }
+      onClose();
+      return true;
+    };
+    return () => {
+      ref.current = null;
+    };
+  }, [step, onClose, backHandlerRef]);
 
   async function handleCopySummary() {
     if (!resultTx) return;

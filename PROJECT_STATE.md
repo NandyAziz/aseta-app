@@ -12,6 +12,75 @@
 
 ## ✅ Completed Features
 
+### Android packaging with Capacitor 9 (2026-12-29)
+- [x] **Environment & versions:** Node v24.22.2 / npm 11.19.1 → Capacitor
+      **9** pinned packages (`@capacitor/core`/`cli`/`android` 9.2.1,
+      `@capacitor/app` 9.0.3, `@capacitor/haptics` 9.0.0, `@capacitor/keyboard`
+      9.0.0, `@capacitor/splash-screen` 9.0.3, `@capacitor/preferences` 9.0.3);
+      Android project targets JDK 21, `targetSdk 37`, `minSdk 26`. No other
+      runtime dependency added; `package-lock.json` changed only by the required
+      Capacitor installation.
+- [x] **Static export:** `next.config.ts` sets `output: "export"`,
+      `images: { unoptimized: true }`, `trailingSlash: true`, keeping
+      `experimental.agentFeedback` and the Turbopack CSS rule. Next 16 rejects
+      PPR/cacheComponents with static export, so `cacheComponents` and
+      `partialPrefetching` were removed. `app/manifest.ts` keeps
+      `/manifest.webmanifest` with `dynamic = "force-static"`. `npm run build`
+      emits `out/` with 8 static routes.
+- [x] **Capacitor & Android:** `capacitor.config.ts` uses appId `id.aseta.app`,
+      appName `ASETA`, webDir `out`, `server.androidScheme: 'https'` (keeps
+      `crypto.subtle` available for PIN SHA-256), `plugins.SystemBars`
+      (`insetsHandling: 'css'`, `initialViewportFitValueHint: 'cover'`,
+      `style: 'DARK'`) and `plugins.SplashScreen`
+      (`backgroundColor: '#0F5C46'`, `launchAutoHide: false`). The Capacitor
+      manifest keeps `INTERNET` and adds `android.permission.CAMERA` plus
+      `uses-feature android.hardware.camera` (`required="false"`) for the Scan
+      QRIS viewfinder. No deprecated StatusBar/Keyboard APIs or
+      `Keyboard.resizeOnFullScreen`. `android/` was generated with
+      `npx cap add android` + `npx cap sync android` (5 plugins); Gradle was not
+      run locally.
+- [x] **Native shell:** `lib/native.ts` wraps every plugin in
+      `Capacitor.isNativePlatform()` + `try/catch`: Android hardware back
+      hierarchy (receipt → liquidation step → deposit/reset → Locked Goal →
+      settings PIN sheet → home from subviews → `App.exitApp()`), haptics
+      (QRIS pay, manual deposit, XP claim, lock/unlock goal, liquidation
+      success, wrong PIN), `initNativeShell()` (splash hide with 800 ms safety
+      retry), per-screen system-bar tone (`SystemBarsStyle.Dark` light icons
+      while Scan QRIS is active, `SystemBarsStyle.Light` dark icons on all
+      light tabs), and best-effort Preferences mirror/restore (restore only
+      when `localStorage` is empty; `localStorage` stays the synchronous source
+      of truth).
+- [x] **Mobile polish:** `app/globals.css` adds `overscroll-behavior: none`,
+      chrome-only `user-select: none` (inputs, receipt references and activity
+      text stay selectable), safe-area helpers using
+      `var(--safe-area-inset-top, env(safe-area-inset-top, 0px))` /
+      `var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))` wired
+      into TopNav, BottomTabBar, BottomSheet, DepositModal, LockedGoal, the
+      dashboard frame, toast and landing shell, plus `.sheet-safe` max-height
+      scrolling so inputs and the PIN keypad remain reachable above the virtual
+      keyboard.
+- [x] **CI:** `.github/workflows/android-apk.yml` builds a debug APK on
+      `ubuntu-latest` for `workflow_dispatch` and pushes to `main` (Node 24,
+      npm cache, Temurin Java 21, `android-actions/setup-android@v4` plus
+      `sdkmanager "platforms;android-37"` for compileSdk 37, `npm ci`,
+      `npm run build`, `npx cap sync android`,
+      `chmod +x gradlew && ./gradlew assembleDebug`, upload `app-debug.apk`).
+      Comments explain signed release APKs via GitHub
+      Secrets and note Capacitor 9 enables R8 minification by default in
+      release builds (test on a physical device first).
+- [x] **GIF optimization:** skipped — `gif2webp`, `cwebp` and `ffmpeg` are not
+      installed; `public/mascot1..10.gif` remain untouched.
+- [x] **Verification:** `tests/unit/native.test.ts` (4 web-fallback tests);
+      Vitest **165 pass, 0 fail, 2 todo (167 tests, 8 files)**; Playwright
+      **14 pass, 0 fail, 1 skipped fixme**; `npm run check` 0 errors /
+      0 warnings; `npx cap doctor` reports Android looking great with a warning
+      that npm blocked the install script for transitive `unrs-resolver@1.12.2`
+      (Capacitor plugins are unaffected); 320×720 overflow audit and 7
+      screenshots at 390×844 remain clean with zero console/page errors.
+      Test-only stabilization on 8 GB Windows: Vitest `testTimeout: 15s`,
+      RTL `asyncUtilTimeout: 5s`, mobile-audit seed handles `trailingSlash`
+      `/dashboard/` and waits for hydration; no assertions removed or weakened.
+
 ### Bank-grade e-wallet extension (2026-12-29)
 - [x] **Model, migration & helpers:** `types/index.ts` gained optional
       `referenceId`, liquidation payout metadata, `payoutDestinations`, and

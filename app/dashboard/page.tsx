@@ -31,7 +31,17 @@ import {
   LAST_ACTIVE_KEY,
   normalizeState,
   STORAGE_KEY,
+  validateImportedState,
 } from '@/lib/state';
+import {
+  initNativeShell,
+  isNativePlatform,
+  mirrorStateToPreferences,
+  registerAndroidBackButton,
+  restoreStateFromPreferences,
+  setNativeSystemBarsStyle,
+  triggerHaptic,
+} from '@/lib/native';
 import type { PayoutDestination, SavingsGoal, SavingsState, Transaction } from '@/types';
 import {
   DEPOSIT_QUEST_AMOUNT,
@@ -212,6 +222,17 @@ export default function AsetaApp() {
   const petLineIndex = useRef<number>(0);
   const stateRef = useRef<SavingsState>(state);
   const actionLocks = useRef<Record<string, number>>({});
+  const nativeReadyRef = useRef(true);
+  const liquidateBackRef = useRef<(() => boolean) | null>(null);
+  const lockedGoalBackRef = useRef<(() => boolean) | null>(null);
+  const settingsBackRef = useRef<(() => boolean) | null>(null);
+  const backStateRef = useRef({
+    receiptOpen: false,
+    liquidateOpen: false,
+    depositOpen: false,
+    resetOpen: false,
+    active: 'home' as AsetaTab,
+  });
 
   useEffect(() => {
     stateRef.current = state;
@@ -290,6 +311,110 @@ export default function AsetaApp() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Native shell init plus best-effort Preferences restore when localStorage is empty.
+  useEffect(() => {
+    void initNativeShell();
+    if (!isNativePlatform()) return;
+    // Hold localStorage writes until the Preferences read resolves so an empty
+    // WebView cannot overwrite the backed-up state with INITIAL_STATE.
+    nativeReadyRef.current = false;
+    let cancelled = false;
+    void (async () => {
+      let hasLocal = false;
+      try {
+        hasLocal = localStorage.getItem(STORAGE_KEY) !== null;
+      } catch {
+        hasLocal = false;
+      }
+      if (!hasLocal) {
+        const raw = await restoreStateFromPreferences();
+        if (!cancelled && raw) {
+          try {
+            const validated = validateImportedState(JSON.parse(raw));
+            if (validated.ok) {
+              applyState(validated.state);
+              setUndoConsumed(false);
+            }
+          } catch {
+            // Corrupt backup payload — keep the initial state.
+          }
+        }
+      }
+      if (cancelled) return;
+      nativeReadyRef.current = true;
+      const serialized = JSON.stringify(stateRef.current);
+      if (safeStorageSet(STORAGE_KEY, serialized)) {
+        void mirrorStateToPreferences(serialized);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The dark Scan QRIS viewfinder uses light system-bar icons; all other tabs
+  // are light surfaces with dark icons.
+  useEffect(() => {
+    void setNativeSystemBarsStyle(activeSection === 'scan' ? 'dark' : 'light');
+  }, [activeSection]);
+
+  // Keep the native back handler pointed at the latest sheet/tab state.
+  useEffect(() => {
+    backStateRef.current = {
+      receiptOpen: receiptTx !== null,
+      liquidateOpen: showLiquidateModal,
+      depositOpen: showDepositModal,
+      resetOpen: showResetModal,
+      active: activeSection,
+    };
+  }, [receiptTx, showLiquidateModal, showDepositModal, showResetModal, activeSection]);
+
+  // Single Android hardware-back listener following the e-wallet hierarchy.
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    let disposed = false;
+    void registerAndroidBackButton(() => {
+      const current = backStateRef.current;
+      if (current.receiptOpen) {
+        setReceiptTx(null);
+        return true;
+      }
+      if (current.liquidateOpen) {
+        if (liquidateBackRef.current) return liquidateBackRef.current();
+        setShowLiquidateModal(false);
+        return true;
+      }
+      if (current.depositOpen) {
+        setShowDepositModal(false);
+        return true;
+      }
+      if (current.resetOpen) {
+        setShowResetModal(false);
+        return true;
+      }
+      if (current.active === 'home' && lockedGoalBackRef.current?.()) return true;
+      if (current.active === 'settings' && settingsBackRef.current?.()) return true;
+      if (current.active !== 'home') {
+        navHistory.current = [];
+        if (typeof window !== 'undefined') {
+          window.history.replaceState({ asetaTab: 'home' }, '');
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+        setActiveSection('home');
+        return true;
+      }
+      // Unhandled on Beranda: let lib/native.ts call App.exitApp().
+      return false;
+    }).then(remove => {
+      if (disposed) remove();
+      else cleanup = remove;
+    });
+    return () => {
+      disposed = true;
+      cleanup?.();
+    };
+  }, []);
+
   /** Mascot tap — progress for the greet quest, with a gentle daily limit. */
   function handleMascotTap() {
     const today = todayKey();
@@ -315,8 +440,14 @@ export default function AsetaApp() {
   }
 
   const saveState = useCallback(() => {
-    const ok = safeStorageSet(STORAGE_KEY, JSON.stringify(state));
-    if (!ok) console.warn('Failed to save state');
+    if (!nativeReadyRef.current) return;
+    const serialized = JSON.stringify(state);
+    const ok = safeStorageSet(STORAGE_KEY, serialized);
+    if (!ok) {
+      console.warn('Failed to save state');
+      return;
+    }
+    void mirrorStateToPreferences(serialized);
   }, [state]);
 
   useEffect(() => {
@@ -398,6 +529,7 @@ export default function AsetaApp() {
     };
     applyState(next);
     setUndoConsumed(false);
+    void triggerHaptic('success');
 
     playCoinSound();
     if (nextLevel > prevLevel) {
@@ -532,6 +664,7 @@ export default function AsetaApp() {
       history: [tx, ...prev.history].slice(0, 50),
     });
     setUndoConsumed(false);
+    void triggerHaptic('success');
     playCoinSound();
     if (nextLevel > prevLevel) {
       playLevelUpSound();
@@ -574,6 +707,7 @@ export default function AsetaApp() {
         greetClaimed: kind === 'greet' ? true : quests.greetClaimed,
       },
     });
+    void triggerHaptic('success');
     playCoinSound();
     if (nextLevel > prevLevel) playLevelUpSound();
     confetti({ particleCount: 70, spread: 65, origin: { y: 0.7 } });
@@ -678,6 +812,7 @@ export default function AsetaApp() {
       history: [tx, ...prev.history].slice(0, 50),
     });
     setUndoConsumed(false);
+    void triggerHaptic('success');
     playCoinSound();
     return { ok: true, tx };
   }
@@ -874,6 +1009,8 @@ export default function AsetaApp() {
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onExportCsv={handleExportCsv}
+        lockedGoalBackRef={lockedGoalBackRef}
+        settingsBackRef={settingsBackRef}
       />
 
       <AnimatePresence>
@@ -902,6 +1039,7 @@ export default function AsetaApp() {
               setShowLiquidateModal(false);
               setReceiptTx(tx);
             }}
+            backHandlerRef={liquidateBackRef}
           />
         )}
       </AnimatePresence>
@@ -924,7 +1062,7 @@ export default function AsetaApp() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-            className="fixed left-1/2 top-[calc(1.25rem+env(safe-area-inset-top))] z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-[13px] font-medium text-white"
+            className="safe-toast-top fixed left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-[13px] font-medium text-white"
           >
             <span className={`h-2 w-2 shrink-0 rounded-full ${TOAST_DOT[toast.tone]}`} aria-hidden />
             <span className="min-w-0 break-words text-left">{toast.message}</span>

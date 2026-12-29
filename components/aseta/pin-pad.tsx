@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Delete } from 'lucide-react';
 import { PIN_LENGTH } from '@/utils/pin';
+import { triggerHaptic } from '@/lib/native';
 
 type Props = {
   /** Returns true when the PIN was accepted. Rejects reset input and shake. */
@@ -53,6 +54,7 @@ export function PinPad({
     setShakeKey(value => value + 1);
     verifyingRef.current = false;
     setBusy(false);
+    void triggerHaptic('error');
     setTimeout(() => inputRef.current?.focus(), 0);
   }, []);
 
