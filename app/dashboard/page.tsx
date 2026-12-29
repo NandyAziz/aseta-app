@@ -1,58 +1,56 @@
 ﻿'use client';
 
 import { useState, useSyncExternalStore, useCallback, useEffect, useRef } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { RotateCcw, X } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import {
   calculateRoundUp,
   clampDailyCap,
   clampGoalTarget,
-  DEFAULT_GOAL_NAME,
-  DEFAULT_GOAL_TARGET,
+  computeLiquidationSplit,
+  deterministicHash,
   formatRupiah,
   getMascotLevel,
   GREET_TAP_TARGET,
+  maskAccountNumber,
   MAX_GOAL_NAME_LENGTH,
+  MAX_GOAL_TARGET,
+  referenceIdForTransaction,
+  sanitizeAccountNumber,
+  sanitizeBankName,
+  splitGoldFund,
 } from '@/utils/aseta';
 import { playCoinSound, playLevelUpSound, playLimitSound, playTapSound } from '@/utils/sound';
-import type { SavingsGoal, SavingsState, Transaction } from '@/types';
-import { DEPOSIT_QUEST_AMOUNT, QUEST_REWARDS, type AsetaTab, type Merchant } from '@/lib/aseta';
+import { safeStorageSet } from '@/utils/clipboard';
+import { buildHistoryCsv, downloadTextFile, exportStateJson, parseImportedState } from '@/utils/backup';
+import { verifyPin as verifyPinHash } from '@/utils/pin';
+import {
+  INITIAL_STATE,
+  isValidSavingsState,
+  LAST_ACTIVE_KEY,
+  normalizeState,
+  STORAGE_KEY,
+} from '@/lib/state';
+import type { PayoutDestination, SavingsGoal, SavingsState, Transaction } from '@/types';
+import {
+  DEPOSIT_QUEST_AMOUNT,
+  MANUAL_DEPOSIT_NAME,
+  QUEST_REWARDS,
+  type AsetaTab,
+  type Merchant,
+} from '@/lib/aseta';
 import { Dashboard } from '@/components/aseta/dashboard';
-
-const STORAGE_KEY = 'aseta-savings-state';
-const LAST_ACTIVE_KEY = 'aseta_last_active_date';
-const DEFAULT_WALLET_BALANCE = 2500000;
-
-const INITIAL_STATE: SavingsState = {
-  balance: 0,
-  dailyCap: 20000,
-  todaySavings: 0,
-  history: [],
-  walletBalance: DEFAULT_WALLET_BALANCE,
-  streak: 0,
-  lastActiveDate: '',
-  quests: {
-    date: '',
-    qrisDone: false,
-    qrisClaimed: false,
-    depositClaimed: false,
-    greetCount: 0,
-    greetClaimed: false,
-  },
-  growth: [],
-  goal: {
-    name: DEFAULT_GOAL_NAME,
-    target: DEFAULT_GOAL_TARGET,
-    locked: true,
-  },
-};
+import { DepositModal } from '@/components/aseta/deposit-modal';
+import { BottomSheet } from '@/components/aseta/bottom-sheet';
+import { LiquidateSheet, type ExecuteLiquidationInput, type ExecuteLiquidationResult } from '@/components/aseta/liquidate-sheet';
+import { ReceiptSheet } from '@/components/aseta/receipt-sheet';
 
 // Friendly replies once the daily greet limit is reached.
 const PET_LINES_LIMIT = [
-  'Aku udah kekenyangan sapa hari ini, deh! 😴',
+  'Aku udah kekenyangan sapa hari ini, deh!',
   'Batas sapa hari ini habis — tapi maskotmu tetap senang kok!',
-  'Oke, cukup sapa buat hari ini. Yuk, tabung receh! 🐉',
+  'Oke, cukup sapa buat hari ini. Yuk, tabung receh!',
 ] as const;
 
 type ToastTone = 'success' | 'info' | 'error';
@@ -63,26 +61,32 @@ const TOAST_DOT: Record<ToastTone, string> = {
   error: 'bg-danger',
 };
 
-function isValidSavingsState(obj: unknown): obj is SavingsState {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const s = obj as Partial<SavingsState>;
-  return (
-    typeof s.balance === 'number' &&
-    typeof s.dailyCap === 'number' &&
-    typeof s.todaySavings === 'number' &&
-    Array.isArray(s.history)
-  );
+let txIdCounter = 0;
+
+/** Unique transaction id with a safe fallback when crypto.randomUUID is absent. */
+function createTransactionId(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // Fall through to the timestamp/counter fallback.
+  }
+  txIdCounter += 1;
+  return `${Date.now().toString(36)}-${txIdCounter.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 // Transaction creation lives at module scope so it stays free of React
 // Compiler purity rules — it is only called from event handlers.
-function buildTransaction(tx: Omit<Transaction, 'id' | 'timestamp' | 'date'>): Transaction {
-  return {
-    ...tx,
-    id: Date.now().toString(),
-    timestamp: new Date().toISOString(),
-    date: new Date().toLocaleDateString('id-ID'),
-  };
+function buildTransaction(
+  tx: Omit<Transaction, 'id' | 'timestamp' | 'date' | 'referenceId'>,
+): Transaction {
+  const id = createTransactionId();
+  const now = new Date();
+  const timestamp = now.toISOString();
+  const date = now.toLocaleDateString('id-ID');
+  const referenceId = referenceIdForTransaction({ id, timestamp, date });
+  return { ...tx, id, referenceId, timestamp, date };
 }
 
 function todayKey(d: Date = new Date()): string {
@@ -90,6 +94,12 @@ function todayKey(d: Date = new Date()): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+function localDayKeyFromTimestamp(timestamp: string): string | null {
+  const ts = Date.parse(timestamp);
+  if (Number.isNaN(ts)) return null;
+  return todayKey(new Date(ts));
 }
 
 function daysBetween(aKey: string, bKey: string): number {
@@ -106,8 +116,18 @@ function nextStreak(prev: SavingsState, today: string): number {
     : 1;
 }
 
-function num(v: unknown, fallback: number): number {
-  return typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+/**
+ * Adds new savings without breaking the 60/40 split or losing Rp1. When the
+ * pockets already follow the canonical split of the total, the combined total
+ * is re-split; after a single-pocket cash-out, the new amount is split itself.
+ */
+function addSavingsToPockets(gold: number, mutualFund: number, amount: number) {
+  const canonical = splitGoldFund(gold + mutualFund);
+  if (gold === canonical.gold && mutualFund === canonical.mutualFund) {
+    return splitGoldFund(gold + mutualFund + amount);
+  }
+  const add = splitGoldFund(amount);
+  return { gold: gold + add.gold, mutualFund: mutualFund + add.mutualFund };
 }
 
 // Resets only the daily accumulator and quests; persistent data is preserved.
@@ -120,48 +140,37 @@ function applyDailyReset(prev: SavingsState, today: string): SavingsState {
 }
 
 function persistLastActive(today: string) {
-  try {
-    localStorage.setItem(LAST_ACTIVE_KEY, today);
-  } catch {
-    /* localStorage unavailable — in-memory state is good enough */
-  }
+  safeStorageSet(LAST_ACTIVE_KEY, today);
 }
 
-function normalizeState(parsed: SavingsState): SavingsState {
-  return {
-    ...INITIAL_STATE,
-    ...parsed,
-    balance: Math.max(0, num(parsed.balance, 0)),
-    dailyCap: clampDailyCap(num(parsed.dailyCap, INITIAL_STATE.dailyCap)),
-    todaySavings: Math.max(0, num(parsed.todaySavings, 0)),
-    walletBalance: Math.max(0, num(parsed.walletBalance, DEFAULT_WALLET_BALANCE)),
-    quests: { ...INITIAL_STATE.quests, ...(parsed.quests ?? {}) },
-    growth: Array.isArray(parsed.growth)
-      ? parsed.growth.map((v) => Math.max(0, num(v, 0))).slice(-7)
-      : [],
-    history: Array.isArray(parsed.history) ? parsed.history : [],
-    streak: Math.max(0, Math.floor(num(parsed.streak, 0))),
-    lastActiveDate: typeof parsed.lastActiveDate === 'string' ? parsed.lastActiveDate : '',
-    goal: normalizeGoal(parsed.goal),
-  };
+interface UndoQrisInfo {
+  tx: Transaction;
+  goldDelta: number;
+  fundDelta: number;
 }
 
-/** Heals the persisted "Kantong Tujuan" from old or corrupt saves. */
-function normalizeGoal(value: unknown): SavingsGoal {
-  const raw = (typeof value === 'object' && value !== null ? value : {}) as Partial<SavingsGoal>;
-  const name =
-    typeof raw.name === 'string' && raw.name.trim()
-      ? raw.name.trim().slice(0, MAX_GOAL_NAME_LENGTH)
-      : DEFAULT_GOAL_NAME;
-  const target =
-    typeof raw.target === 'number' && Number.isFinite(raw.target)
-      ? clampGoalTarget(raw.target)
-      : DEFAULT_GOAL_TARGET;
-  return {
-    name,
-    target,
-    locked: typeof raw.locked === 'boolean' ? raw.locked : true,
-  };
+/** Undo is valid only when the newest row is an undoable QRIS round-up. */
+function getUndoQrisInfo(prev: SavingsState): UndoQrisInfo | null {
+  const latest = prev.history[0];
+  if (!latest) return null;
+  if (latest.direction === 'liquidation') return null;
+  if (latest.merchantName === MANUAL_DEPOSIT_NAME) return null;
+  const amount = Number.isFinite(latest.savingsAmount)
+    ? Math.max(0, Math.floor(latest.savingsAmount))
+    : 0;
+  if (amount <= 0) return null;
+  const fallback = splitGoldFund(amount);
+  const goldDelta =
+    typeof latest.goldAmount === 'number' && Number.isFinite(latest.goldAmount)
+      ? Math.max(0, Math.floor(latest.goldAmount))
+      : fallback.gold;
+  const fundDelta =
+    typeof latest.fundAmount === 'number' && Number.isFinite(latest.fundAmount)
+      ? Math.max(0, Math.floor(latest.fundAmount))
+      : amount - fallback.gold;
+  if (goldDelta + fundDelta !== amount) return null;
+  if (prev.goldBalance < goldDelta || prev.mutualFundBalance < fundDelta) return null;
+  return { tx: latest, goldDelta, fundDelta };
 }
 
 function subscribe(callback: () => void) {
@@ -193,11 +202,35 @@ export default function AsetaApp() {
   const [toast, setToast] = useState<{ message: string; tone: ToastTone } | null>(null);
   const [showResetModal, setShowResetModal] = useState<boolean>(false);
   const [showLiquidateModal, setShowLiquidateModal] = useState<boolean>(false);
-  const [liquidateTarget, setLiquidateTarget] = useState<'gold' | 'reksadana' | 'all'>('gold');
-  const [liquidateAmount, setLiquidateAmount] = useState<string>('');
+  const [showDepositModal, setShowDepositModal] = useState<boolean>(false);
+  const [receiptTx, setReceiptTx] = useState<Transaction | null>(null);
+  // Undo applies once per latest QRIS round-up; any newer action resets it.
+  const [undoConsumed, setUndoConsumed] = useState(false);
+  const navHistory = useRef<AsetaTab[]>([]);
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const petLineIndex = useRef<number>(0);
+  const stateRef = useRef<SavingsState>(state);
+  const actionLocks = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  /** Commits the next state to both the synchronous ref and React state. */
+  function applyState(next: SavingsState) {
+    stateRef.current = next;
+    setState(next);
+  }
+
+  /** Returns false when the same action was already submitted milliseconds ago. */
+  function tryLock(key: string, windowMs = 400): boolean {
+    const now = Date.now();
+    const last = actionLocks.current[key];
+    if (last !== undefined && now >= last && now - last < windowMs) return false;
+    actionLocks.current[key] = now;
+    return true;
+  }
 
   function showToast(message: string, tone: ToastTone = 'success') {
     setToast({ message, tone });
@@ -207,15 +240,62 @@ export default function AsetaApp() {
 
   /** Switch the active view — each tab renders a distinct page. */
   function handleNavigate(tab: AsetaTab) {
+    if (tab !== activeSection) {
+      navHistory.current = [...navHistory.current, activeSection].slice(-20);
+      if (typeof window !== 'undefined') window.history.pushState({ asetaTab: tab }, '');
+    }
+    // Close any open sheet so body scroll always restores on tab switch.
+    setReceiptTx(null);
+    setShowLiquidateModal(false);
+    setShowResetModal(false);
+    setShowDepositModal(false);
     setActiveSection(tab);
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
+  /** E-wallet style Back: receipts first, then previous tab or Beranda. */
+  function handleBack() {
+    if (receiptTx) {
+      setReceiptTx(null);
+      return;
+    }
+    const target =
+      navHistory.current.length > 0 ? navHistory.current[navHistory.current.length - 1] : 'home';
+    navHistory.current = navHistory.current.slice(0, -1);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ asetaTab: target }, '');
+    }
+    setActiveSection(target);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  // Keep browser Back/Forward entries in sync with the active dashboard tab.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    window.history.replaceState({ asetaTab: 'home' }, '');
+    function onPopState(event: PopStateEvent) {
+      const raw = (event.state as { asetaTab?: string } | null)?.asetaTab;
+      const tab: AsetaTab =
+        raw === 'scan' || raw === 'history' || raw === 'evolve' || raw === 'settings'
+          ? raw
+          : 'home';
+      navHistory.current = [];
+      setReceiptTx(null);
+      setShowLiquidateModal(false);
+      setShowResetModal(false);
+      setShowDepositModal(false);
+      setActiveSection(tab);
+    }
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   /** Mascot tap — progress for the greet quest, with a gentle daily limit. */
   function handleMascotTap() {
     const today = todayKey();
-    const questsToday =
-      state.quests.date === today ? state.quests : { ...INITIAL_STATE.quests, date: today };
+    const prev = stateRef.current;
+    const base = prev.quests.date === today ? prev : applyDailyReset(prev, today);
+    const questsToday = base.quests;
     const tapsUsed = Math.min(questsToday.greetCount, GREET_TAP_TARGET);
     if (tapsUsed >= GREET_TAP_TARGET) {
       playLimitSound();
@@ -225,21 +305,18 @@ export default function AsetaApp() {
     }
     playTapSound();
     petLineIndex.current += 1;
-    setState(prev => {
-      const quests = prev.quests.date === today ? prev.quests : { ...INITIAL_STATE.quests, date: today };
-      return {
-        ...prev,
-        quests: { ...quests, greetCount: Math.min(quests.greetCount + 1, GREET_TAP_TARGET) },
-      };
+    applyState({
+      ...base,
+      quests: {
+        ...questsToday,
+        greetCount: Math.min(questsToday.greetCount + 1, GREET_TAP_TARGET),
+      },
     });
   }
 
   const saveState = useCallback(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {
-      console.warn('Failed to save state', e);
-    }
+    const ok = safeStorageSet(STORAGE_KEY, JSON.stringify(state));
+    if (!ok) console.warn('Failed to save state');
   }, [state]);
 
   useEffect(() => {
@@ -252,7 +329,7 @@ export default function AsetaApp() {
     let cancelled = false;
     const timer = setTimeout(() => {
       if (cancelled) return;
-      const todayStr = new Date().toLocaleDateString('en-CA');
+      const todayStr = todayKey();
       let storedDate: string | null = null;
       try {
         storedDate = localStorage.getItem(LAST_ACTIVE_KEY);
@@ -260,12 +337,8 @@ export default function AsetaApp() {
         storedDate = null;
       }
       if (storedDate !== todayStr) {
-        setState(prev => applyDailyReset(prev, todayStr));
-        try {
-          localStorage.setItem(LAST_ACTIVE_KEY, todayStr);
-        } catch {
-          /* localStorage unavailable — state is still reset in memory */
-        }
+        applyState(applyDailyReset(stateRef.current, todayStr));
+        persistLastActive(todayStr);
       }
     }, 0);
     return () => {
@@ -281,49 +354,58 @@ export default function AsetaApp() {
       showToast('Nominal sudah kelipatan Rp5.000 — tidak ada receh untuk ditabung.', 'error');
       return false;
     }
-    if (state.todaySavings + roundUp > state.dailyCap) {
-      showToast(`Batas harian Rp${state.dailyCap.toLocaleString('id-ID')} terlampaui. Besok lagi ya!`, 'error');
+    const prev = stateRef.current;
+    if (prev.todaySavings + roundUp > prev.dailyCap) {
+      showToast(`Batas harian Rp${prev.dailyCap.toLocaleString('id-ID')} terlampaui. Besok lagi ya!`, 'error');
       return false;
     }
-    if (roundUp > state.walletBalance) {
+    if (roundUp > prev.walletBalance) {
       showToast('Saldo dompet tidak cukup untuk menutup round-up ini.', 'error');
       return false;
     }
+    if (!tryLock('pay')) return false;
     const today = todayKey();
     persistLastActive(today);
-    const prevLevel = getMascotLevel(state.balance).level;
-    const nextBalance = state.balance + roundUp;
-    const nextLevel = getMascotLevel(nextBalance).level;
+    const prevLevel = getMascotLevel(prev.totalXp).level;
+    const nextTotalXp = prev.totalXp + roundUp;
+    const nextLevel = getMascotLevel(nextTotalXp).level;
+    const pockets = addSavingsToPockets(prev.goldBalance, prev.mutualFundBalance, roundUp);
+    const nextBalance = pockets.gold + pockets.mutualFund;
     const tx = buildTransaction({
       merchantName: merchant,
       originalAmount,
       roundedAmount: originalAmount + roundUp,
       savingsAmount: roundUp,
+      goldAmount: pockets.gold - prev.goldBalance,
+      fundAmount: pockets.mutualFund - prev.mutualFundBalance,
     });
 
-    setState(prev => {
-      const freshDay = prev.quests.date !== today;
-      const quests = freshDay ? { ...INITIAL_STATE.quests, date: today } : prev.quests;
-      return {
-        ...prev,
-        balance: prev.balance + roundUp,
-        todaySavings: (freshDay ? 0 : prev.todaySavings) + roundUp,
-        walletBalance: prev.walletBalance - roundUp,
-        streak: nextStreak(prev, today),
-        lastActiveDate: today,
-        quests: { ...quests, date: today, qrisDone: true },
-        growth: [...prev.growth, prev.balance + roundUp].slice(-7),
-        history: [tx, ...prev.history].slice(0, 50),
-      };
-    });
+    const freshDay = prev.quests.date !== today;
+    const quests = freshDay ? { ...INITIAL_STATE.quests, date: today } : prev.quests;
+    const next: SavingsState = {
+      ...prev,
+      balance: nextBalance,
+      goldBalance: pockets.gold,
+      mutualFundBalance: pockets.mutualFund,
+      totalXp: nextTotalXp,
+      todaySavings: (freshDay ? 0 : prev.todaySavings) + roundUp,
+      walletBalance: prev.walletBalance - roundUp,
+      streak: nextStreak(prev, today),
+      lastActiveDate: today,
+      quests: { ...quests, date: today, qrisDone: true },
+      growth: [...prev.growth, nextBalance].slice(-7),
+      history: [tx, ...prev.history].slice(0, 50),
+    };
+    applyState(next);
+    setUndoConsumed(false);
 
     playCoinSound();
     if (nextLevel > prevLevel) {
       playLevelUpSound();
       confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
-      showToast(`Level ${nextLevel}! ${getMascotLevel(nextBalance).name} menetas!`);
+      showToast(`Level ${nextLevel}! ${getMascotLevel(nextTotalXp).name} menetas!`);
     } else {
-      const qrisMissionReady = !state.quests.qrisDone;
+      const qrisMissionReady = !quests.qrisDone;
       showToast(
         qrisMissionReady
           ? `Berhasil! +Rp${roundUp.toLocaleString('id-ID')} — misi ☕ siap diklaim di tab Evolusi`
@@ -341,159 +423,495 @@ export default function AsetaApp() {
     return commitSavings('Transaksi Manual', amount);
   }
 
-  /** Manual deposit: debits the wallet and advances the deposit quest. */
-  function handleManualDeposit() {
-    const amount = DEPOSIT_QUEST_AMOUNT;
-    if (state.todaySavings + amount > state.dailyCap) {
-      showToast(`Batas harian Rp${formatRupiah(state.dailyCap)} terlampaui. Besok lagi ya!`, 'error');
+  /** Undo the newest QRIS round-up, restoring pockets, wallet and XP safely. */
+  function handleUndoQris() {
+    const prev = stateRef.current;
+    const info = getUndoQrisInfo(prev);
+    if (!info) {
+      showToast('Transaksi terakhir tidak bisa dibatalkan.', 'error');
       return;
     }
-    if (amount > state.walletBalance) {
-      showToast('Saldo dompet tidak cukup untuk setor manual.', 'error');
-      return;
-    }
+    if (!tryLock('undo-qris')) return;
+    const { tx, goldDelta, fundDelta } = info;
     const today = todayKey();
-    persistLastActive(today);
-    const tx = buildTransaction({
-      merchantName: 'Setor Manual',
-      originalAmount: amount,
-      roundedAmount: amount,
-      savingsAmount: amount,
+    const nextGold = prev.goldBalance - goldDelta;
+    const nextFund = prev.mutualFundBalance - fundDelta;
+    const nextBalance = nextGold + nextFund;
+    const txDay = localDayKeyFromTimestamp(tx.timestamp);
+    const sameDay = txDay === today;
+    const nextTodaySavings = sameDay
+      ? Math.max(0, prev.todaySavings - tx.savingsAmount)
+      : prev.todaySavings;
+    const remainingHistory = prev.history.slice(1);
+    const hasAnotherQrisToday = remainingHistory.some(
+      item =>
+        item.direction !== 'liquidation' &&
+        item.merchantName !== MANUAL_DEPOSIT_NAME &&
+        localDayKeyFromTimestamp(item.timestamp) === today,
+    );
+    const quests =
+      prev.quests.date === today
+        ? {
+            ...prev.quests,
+            qrisDone: prev.quests.qrisClaimed ? prev.quests.qrisDone : hasAnotherQrisToday,
+          }
+        : prev.quests;
+    // The newest snapshot was appended by this transaction; drop it instead of
+    // appending a duplicate of the restored balance.
+    const nextGrowth =
+      prev.growth.length > 0 && prev.growth[prev.growth.length - 1] === prev.balance
+        ? prev.growth.slice(0, -1)
+        : prev.growth;
+    applyState({
+      ...prev,
+      balance: nextBalance,
+      goldBalance: nextGold,
+      mutualFundBalance: nextFund,
+      totalXp: Math.max(0, prev.totalXp - tx.savingsAmount),
+      todaySavings: nextTodaySavings,
+      walletBalance: prev.walletBalance + tx.savingsAmount,
+      growth: nextGrowth,
+      history: remainingHistory,
+      quests,
     });
-    setState(prev => {
-      const quests = prev.quests.date === today ? prev.quests : { ...INITIAL_STATE.quests, date: today };
-      return {
-        ...prev,
-        balance: prev.balance + amount,
-        todaySavings: (quests.date === prev.quests.date ? prev.todaySavings : 0) + amount,
-        walletBalance: prev.walletBalance - amount,
-        streak: nextStreak(prev, today),
-        lastActiveDate: today,
-        quests: { ...quests, date: today },
-        growth: [...prev.growth, prev.balance + amount].slice(-7),
-        history: [tx, ...prev.history].slice(0, 50),
-      };
-    });
-    playCoinSound();
-    showToast(`Setor berhasil! +${formatRupiah(amount)} masuk portofolio.`);
+    setUndoConsumed(true);
+    showToast(`QRIS dibatalkan — Rp${formatRupiah(tx.savingsAmount)} kembali ke Dompet.`);
   }
 
-  /** Daily quest reward — increases balance, which is the mascot's XP. */
+  /** Manual deposit: debits the wallet and advances the deposit quest. */
+  function handleManualDeposit(amount: number | string = DEPOSIT_QUEST_AMOUNT): boolean {
+    const trimmed = typeof amount === 'string' ? amount.trim() : '';
+    const nominal =
+      typeof amount === 'string'
+        ? /^\d+$/.test(trimmed)
+          ? Number(trimmed)
+          : 0
+        : Math.floor(amount);
+    if (!Number.isFinite(nominal) || nominal <= 0) {
+      showToast('Masukkan nominal setor yang valid.', 'error');
+      return false;
+    }
+    const prev = stateRef.current;
+    if (prev.todaySavings + nominal > prev.dailyCap) {
+      showToast(`Batas harian Rp${formatRupiah(prev.dailyCap)} terlampaui. Besok lagi ya!`, 'error');
+      return false;
+    }
+    if (nominal > prev.walletBalance) {
+      showToast('Saldo dompet tidak cukup untuk setor manual.', 'error');
+      return false;
+    }
+    if (!tryLock('deposit')) return false;
+    const today = todayKey();
+    persistLastActive(today);
+    const pockets = addSavingsToPockets(prev.goldBalance, prev.mutualFundBalance, nominal);
+    const nextBalance = pockets.gold + pockets.mutualFund;
+    const tx = buildTransaction({
+      merchantName: MANUAL_DEPOSIT_NAME,
+      originalAmount: nominal,
+      roundedAmount: nominal,
+      savingsAmount: nominal,
+      goldAmount: pockets.gold - prev.goldBalance,
+      fundAmount: pockets.mutualFund - prev.mutualFundBalance,
+    });
+    const freshDay = prev.quests.date !== today;
+    const quests = freshDay ? { ...INITIAL_STATE.quests, date: today } : prev.quests;
+    const nextLevel = getMascotLevel(prev.totalXp + nominal).level;
+    const prevLevel = getMascotLevel(prev.totalXp).level;
+    applyState({
+      ...prev,
+      balance: nextBalance,
+      goldBalance: pockets.gold,
+      mutualFundBalance: pockets.mutualFund,
+      totalXp: prev.totalXp + nominal,
+      todaySavings: (freshDay ? 0 : prev.todaySavings) + nominal,
+      walletBalance: prev.walletBalance - nominal,
+      streak: nextStreak(prev, today),
+      lastActiveDate: today,
+      quests: { ...quests, date: today },
+      growth: [...prev.growth, nextBalance].slice(-7),
+      history: [tx, ...prev.history].slice(0, 50),
+    });
+    setUndoConsumed(false);
+    playCoinSound();
+    if (nextLevel > prevLevel) {
+      playLevelUpSound();
+      confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
+    }
+    showToast(`Setor berhasil! +${formatRupiah(nominal)} masuk portofolio.`);
+    return true;
+  }
+
+  /** Daily quest reward — adds XP only, never Rupiah to the portfolio. */
   function claimQuest(kind: 'qris' | 'deposit' | 'greet') {
     const today = todayKey();
     const xpReward = QUEST_REWARDS[kind];
-    setState(prev => {
-      const freshDay = prev.quests.date !== today;
-      const quests = freshDay ? { ...INITIAL_STATE.quests, date: today } : prev.quests;
-      const done =
-        kind === 'qris' ? quests.qrisDone
-        : kind === 'deposit' ? prev.todaySavings >= DEPOSIT_QUEST_AMOUNT
-        : quests.greetCount >= GREET_TAP_TARGET;
-      const claimed =
-        kind === 'qris' ? quests.qrisClaimed
-        : kind === 'deposit' ? quests.depositClaimed
-        : quests.greetClaimed;
-      if (!done || claimed) return prev;
-      return {
-        ...prev,
-        balance: prev.balance + xpReward,
-        growth: [...prev.growth, prev.balance + xpReward].slice(-7),
-        quests: {
-          ...quests,
-          date: today,
-          qrisClaimed: kind === 'qris' ? true : quests.qrisClaimed,
-          depositClaimed: kind === 'deposit' ? true : quests.depositClaimed,
-          greetClaimed: kind === 'greet' ? true : quests.greetClaimed,
-        },
-      };
+    const prev = stateRef.current;
+    const freshDay = prev.quests.date !== today;
+    const base = freshDay ? applyDailyReset(prev, today) : prev;
+    const quests = base.quests;
+    const done =
+      kind === 'qris' ? quests.qrisDone
+      : kind === 'deposit' ? base.todaySavings >= DEPOSIT_QUEST_AMOUNT
+      : quests.greetCount >= GREET_TAP_TARGET;
+    const claimed =
+      kind === 'qris' ? quests.qrisClaimed
+      : kind === 'deposit' ? quests.depositClaimed
+      : quests.greetClaimed;
+    // Invalid or already-claimed quests are silent no-ops.
+    if (!done || claimed) return;
+    if (!tryLock(`claim-${kind}`)) return;
+    const prevLevel = getMascotLevel(base.totalXp).level;
+    const nextTotalXp = base.totalXp + xpReward;
+    const nextLevel = getMascotLevel(nextTotalXp).level;
+    applyState({
+      ...base,
+      totalXp: nextTotalXp,
+      quests: {
+        ...quests,
+        date: today,
+        qrisClaimed: kind === 'qris' ? true : quests.qrisClaimed,
+        depositClaimed: kind === 'deposit' ? true : quests.depositClaimed,
+        greetClaimed: kind === 'greet' ? true : quests.greetClaimed,
+      },
     });
     playCoinSound();
+    if (nextLevel > prevLevel) playLevelUpSound();
     confetti({ particleCount: 70, spread: 65, origin: { y: 0.7 } });
-    showToast(`Misi selesai! +${xpReward} XP untuk Aseta 🎉`);
+    showToast(`Misi selesai! +${xpReward} XP untuk Aseta`);
   }
 
-  function handleLiquidate() {
-    const amount = parseInt(liquidateAmount, 10) || 0;
-    const goldPart = Math.round(state.balance * 0.6);
-    const reksaPart = state.balance - goldPart;
+  /**
+   * Final liquidation execution called by the review/PIN sheet. Always
+   * re-reads the latest state from `stateRef` so stale steps can never
+   * overdraw a pocket, and leaves `totalXp` untouched.
+   */
+  function executeLiquidation(input: ExecuteLiquidationInput): ExecuteLiquidationResult {
+    const amount = Math.floor(input.amount);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      return { ok: false, error: 'Masukkan nominal pencairan yang valid.' };
+    }
+    const bank = sanitizeBankName(input.bankOrWallet);
+    const account = sanitizeAccountNumber(input.accountNumber);
+    if (!bank) {
+      return { ok: false, error: 'Nama bank atau e-wallet tujuan wajib diisi.' };
+    }
+    if (account.length < 4) {
+      return { ok: false, error: 'Nomor rekening/HP tujuan minimal 4 digit.' };
+    }
+    const prev = stateRef.current;
     const available =
-      liquidateTarget === 'gold' ? goldPart
-      : liquidateTarget === 'reksadana' ? reksaPart
-      : state.balance;
-    if (amount <= 0) {
-      showToast('Masukkan nominal pencairan yang valid.', 'error');
-      return;
+      input.target === 'gold'
+        ? prev.goldBalance
+        : input.target === 'reksadana'
+          ? prev.mutualFundBalance
+          : prev.balance;
+    if (available <= 0) {
+      return { ok: false, error: 'Belum ada aset untuk dicairkan pada pilihan ini.' };
     }
     if (amount > available) {
-      showToast(`Maksimal Rp${available.toLocaleString('id-ID')} untuk pilihan ini.`, 'error');
-      return;
+      return { ok: false, error: `Maksimal Rp${formatRupiah(available)} untuk pilihan ini.` };
     }
-    setState(prev => ({
+    const split = computeLiquidationSplit({
+      target: input.target,
+      amount,
+      goldBalance: prev.goldBalance,
+      mutualFundBalance: prev.mutualFundBalance,
+    });
+    if (!split.ok) {
+      return { ok: false, error: 'Saldo kantong tidak mencukupi untuk nominal ini.' };
+    }
+    if (!tryLock('liquidate')) {
+      return { ok: false, error: 'Pencairan sedang diproses.' };
+    }
+    const asset =
+      input.target === 'gold' ? 'gold' : input.target === 'reksadana' ? 'fund' : 'both';
+    const masked = maskAccountNumber(account);
+    const destinationLabel = `${bank} ${masked}`;
+    const tx = buildTransaction({
+      merchantName:
+        asset === 'gold'
+          ? 'Cairkan Emas Digital'
+          : asset === 'fund'
+            ? 'Cairkan Reksadana'
+            : 'Cairkan Aset',
+      originalAmount: amount,
+      roundedAmount: amount,
+      savingsAmount: amount,
+      direction: 'liquidation',
+      asset,
+      goldAmount: split.goldOut,
+      fundAmount: split.fundOut,
+      destinationLabel,
+      bankOrWallet: bank,
+      maskedAccount: masked,
+    });
+    const gold = prev.goldBalance - split.goldOut;
+    const mutualFund = prev.mutualFundBalance - split.fundOut;
+    const nextBalance = gold + mutualFund;
+    let payoutDestinations = prev.payoutDestinations ?? [];
+    if (input.saveDestination) {
+      const exists = payoutDestinations.some(
+        dest =>
+          dest.bankOrWallet.toLowerCase() === bank.toLowerCase() &&
+          dest.accountNumber === account,
+      );
+      if (!exists && payoutDestinations.length < 20) {
+        payoutDestinations = [
+          ...payoutDestinations,
+          {
+            id: `dest-${deterministicHash(`${bank.toLowerCase()}|${account}`)}`,
+            bankOrWallet: bank,
+            accountNumber: account,
+            createdAt: new Date().toISOString(),
+          } satisfies PayoutDestination,
+        ];
+      }
+    }
+    applyState({
       ...prev,
-      balance: prev.balance - amount,
+      balance: nextBalance,
+      goldBalance: gold,
+      mutualFundBalance: mutualFund,
       walletBalance: prev.walletBalance + amount,
-      growth: [...prev.growth, prev.balance - amount].slice(-7),
-    }));
+      payoutDestinations,
+      growth: [...prev.growth, nextBalance].slice(-7),
+      history: [tx, ...prev.history].slice(0, 50),
+    });
+    setUndoConsumed(false);
     playCoinSound();
-    showToast(`Berhasil cairkan Rp${amount.toLocaleString('id-ID')} ke Dompet.`);
-    setShowLiquidateModal(false);
-    setLiquidateAmount('');
+    return { ok: true, tx };
   }
 
   function handleOpenLiquidate() {
     setShowLiquidateModal(true);
-    setLiquidateAmount('');
   }
 
   function handleSaveDailyCap(value: number) {
     const safe = clampDailyCap(value);
-    setState(prev => ({ ...prev, dailyCap: safe }));
+    applyState({ ...stateRef.current, dailyCap: safe });
     showToast(`Batas harian diperbarui: Rp${formatRupiah(safe)}`);
   }
 
   function handleUpdateGoal(patch: Partial<SavingsGoal>) {
-    setState(prev => {
-      const name =
-        patch.name !== undefined
-          ? patch.name.trim().slice(0, MAX_GOAL_NAME_LENGTH) || prev.goal.name
-          : prev.goal.name;
-      const target =
-        patch.target !== undefined ? clampGoalTarget(patch.target) : prev.goal.target;
-      const locked = patch.locked !== undefined ? patch.locked : prev.goal.locked;
-      return { ...prev, goal: { name, target, locked } };
+    const prev = stateRef.current;
+    if (!prev.goal) return;
+    const base = prev.goal;
+    const name =
+      patch.name !== undefined
+        ? patch.name.trim().slice(0, MAX_GOAL_NAME_LENGTH) || base.name
+        : base.name;
+    const target = patch.target !== undefined ? clampGoalTarget(patch.target) : base.target;
+    const locked = patch.locked !== undefined ? patch.locked : base.locked;
+    applyState({ ...prev, goal: { name, target, locked } });
+  }
+
+  function handleDeleteGoal() {
+    const prev = stateRef.current;
+    applyState({ ...prev, goal: null });
+  }
+
+  function handleCreateGoal(draft: { name: string; target: number }) {
+    const prev = stateRef.current;
+    const name = draft.name.trim().slice(0, MAX_GOAL_NAME_LENGTH);
+    const target = Math.min(MAX_GOAL_TARGET, Math.floor(draft.target));
+    if (!name || !Number.isFinite(target) || target <= 0) return;
+    applyState({ ...prev, goal: { name, target, locked: false } });
+  }
+
+  function handleSetPin(hash: string, algo: string) {
+    applyState({
+      ...stateRef.current,
+      pinConfig: { enabled: true, hash, algo },
     });
+    showToast('PIN transaksi diaktifkan.');
+  }
+
+  function handleDisablePin() {
+    applyState({ ...stateRef.current, pinConfig: { enabled: false } });
+    showToast('PIN transaksi dinonaktifkan.');
+  }
+
+  async function verifyPinForAction(pin: string): Promise<boolean> {
+    return verifyPinHash(pin, stateRef.current.pinConfig);
+  }
+
+  function handleAddDestination(
+    bankRaw: string,
+    accountRaw: string,
+  ): { ok: true; id: string } | { ok: false; error: string } {
+    const bank = sanitizeBankName(bankRaw);
+    const account = sanitizeAccountNumber(accountRaw);
+    if (!bank) return { ok: false, error: 'Nama bank atau e-wallet wajib diisi.' };
+    if (account.length < 4) {
+      return { ok: false, error: 'Nomor rekening/HP minimal 4 digit.' };
+    }
+    const prev = stateRef.current;
+    const list = prev.payoutDestinations ?? [];
+    if (
+      list.some(
+        dest =>
+          dest.bankOrWallet.toLowerCase() === bank.toLowerCase() &&
+          dest.accountNumber === account,
+      )
+    ) {
+      return { ok: false, error: 'Rekening ini sudah tersimpan.' };
+    }
+    if (list.length >= 20) {
+      return { ok: false, error: 'Maksimal 20 rekening tersimpan.' };
+    }
+    const id = `dest-${deterministicHash(`${bank.toLowerCase()}|${account}`)}`;
+    if (list.some(dest => dest.id === id)) {
+      return { ok: false, error: 'Rekening ini sudah tersimpan.' };
+    }
+    applyState({
+      ...prev,
+      payoutDestinations: [
+        ...list,
+        {
+          id,
+          bankOrWallet: bank,
+          accountNumber: account,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    return { ok: true, id };
+  }
+
+  function handleDeleteDestination(id: string) {
+    const prev = stateRef.current;
+    applyState({
+      ...prev,
+      payoutDestinations: (prev.payoutDestinations ?? []).filter(dest => dest.id !== id),
+    });
+  }
+
+  function handleExportJson(): boolean {
+    return downloadTextFile(
+      `aseta-backup-${todayKey()}.json`,
+      exportStateJson(stateRef.current),
+      'application/json',
+    );
+  }
+
+  function handleExportCsv(): boolean {
+    return downloadTextFile(
+      `aseta-riwayat-${todayKey()}.csv`,
+      buildHistoryCsv(stateRef.current.history),
+      'text/csv;charset=utf-8',
+    );
+  }
+
+  function handleImportJson(
+    text: string,
+    byteLength: number,
+  ): { ok: true } | { ok: false; error: string } {
+    const result = parseImportedState(text, byteLength);
+    if (!result.ok) return { ok: false, error: result.error };
+    applyState(result.state);
+    setUndoConsumed(false);
+    actionLocks.current = {};
+    persistLastActive(todayKey());
+    return { ok: true };
   }
 
   function handleReset() {
     const today = todayKey();
     persistLastActive(today);
-    setState({ ...INITIAL_STATE, quests: { ...INITIAL_STATE.quests, date: today } });
+    applyState({
+      ...INITIAL_STATE,
+      history: [],
+      growth: [],
+      payoutDestinations: [],
+      pinConfig: { enabled: false },
+      quests: { ...INITIAL_STATE.quests, date: today },
+    });
+    actionLocks.current = {};
+    navHistory.current = [];
+    setUndoConsumed(false);
     setActiveSection('home');
     setShowResetModal(false);
     setShowLiquidateModal(false);
-    setLiquidateAmount('');
+    setShowDepositModal(false);
+    setReceiptTx(null);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState({ asetaTab: 'home' }, '');
+    }
     showToast('Semua data berhasil direset.');
   }
 
   // Server and first client render both see INITIAL_STATE → no hydration mismatch.
   const viewState = isMounted ? state : INITIAL_STATE;
+  const canUndoQris = !undoConsumed && getUndoQrisInfo(viewState) !== null;
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-ivory text-forest antialiased">
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink antialiased">
       <Dashboard
         state={viewState}
         active={activeSection}
         onNavigate={handleNavigate}
+        onBack={handleBack}
         onPay={handlePayMerchant}
         onManualPay={handleManualPay}
-        onDeposit={handleManualDeposit}
+        onDeposit={() => setShowDepositModal(true)}
         onClaimMission={claimQuest}
         onMascotTap={handleMascotTap}
         onUpdateGoal={handleUpdateGoal}
+        onDeleteGoal={handleDeleteGoal}
+        onCreateGoal={handleCreateGoal}
         onLiquidate={handleOpenLiquidate}
         onSaveDailyCap={handleSaveDailyCap}
         onReset={() => setShowResetModal(true)}
+        onShowReceipt={tx => setReceiptTx(tx)}
+        onUndoQris={handleUndoQris}
+        canUndoQris={canUndoQris}
+        verifyPin={verifyPinForAction}
+        onSetPin={handleSetPin}
+        onDisablePin={handleDisablePin}
+        onAddDestination={handleAddDestination}
+        onDeleteDestination={handleDeleteDestination}
+        onExportJson={handleExportJson}
+        onImportJson={handleImportJson}
+        onExportCsv={handleExportCsv}
       />
+
+      <AnimatePresence>
+        {showDepositModal && (
+          <DepositModal
+            walletBalance={viewState.walletBalance}
+            remainingCap={Math.max(0, viewState.dailyCap - viewState.todaySavings)}
+            onClose={() => setShowDepositModal(false)}
+            onSubmit={handleManualDeposit}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* ===== Bottom sheet: Pencairan Aset (detail → review → PIN → success) ===== */}
+      <AnimatePresence>
+        {showLiquidateModal && (
+          <LiquidateSheet
+            key="liquidate"
+            state={viewState}
+            destinations={viewState.payoutDestinations ?? []}
+            pinEnabled={viewState.pinConfig?.enabled === true}
+            onClose={() => setShowLiquidateModal(false)}
+            onExecute={executeLiquidation}
+            verifyPin={verifyPinForAction}
+            onShowReceipt={(tx) => {
+              setShowLiquidateModal(false);
+              setReceiptTx(tx);
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* ===== Bottom sheet: Receipt detail ===== */}
+      <AnimatePresence>
+        {receiptTx && (
+          <ReceiptSheet key={receiptTx.id} tx={receiptTx} onClose={() => setReceiptTx(null)} />
+        )}
+      </AnimatePresence>
 
       {/* ===== Toast — shared by every action in the connected view ===== */}
       <AnimatePresence>
@@ -506,148 +924,62 @@ export default function AsetaApp() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             transition={{ type: 'spring', stiffness: 400, damping: 28 }}
-            className={`fixed left-1/2 top-5 z-50 flex max-w-[90vw] -translate-x-1/2 items-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-semibold text-white shadow-sm ${toast.tone === 'error' ? 'border-danger/50 bg-slate-900' : 'border-slate-700 bg-slate-900'}`}
+            className="fixed left-1/2 top-[calc(1.25rem+env(safe-area-inset-top))] z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-[13px] font-medium text-white"
           >
             <span className={`h-2 w-2 shrink-0 rounded-full ${TOAST_DOT[toast.tone]}`} aria-hidden />
-            <span className="truncate">{toast.message}</span>
+            <span className="min-w-0 break-words text-left">{toast.message}</span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* ===== Modal Reset Data ===== */}
+      {/* ===== Bottom sheet: Reset Data ===== */}
       <AnimatePresence>
         {showResetModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-            onClick={() => setShowResetModal(false)}
+          <BottomSheet
+            key="reset-sheet"
+            onClose={() => setShowResetModal(false)}
+            label="Konfirmasi reset data"
           >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Konfirmasi reset data"
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-              onClick={e => e.stopPropagation()}
-              className="w-full max-w-sm rounded-2xl border border-line bg-white p-6 shadow-sm"
-            >
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-50">
-                <RotateCcw className="h-6 w-6 text-rose-500" aria-hidden />
-              </span>
-              <h2 className="mt-4 text-lg font-black text-forest">Reset semua data?</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                Tabungan, XP, streak, misi, dan riwayat akan dihapus permanen. Saldo dompet
-                kembali ke Rp2.500.000.
-              </p>
-              <div className="mt-5 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowResetModal(false)}
-                  className="flex-1 rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-muted transition-colors hover:bg-ivory"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={handleReset}
-                  className="flex-1 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-rose-700"
-                >
-                  Ya, Reset
-                </button>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-danger-soft text-danger">
+                  <RotateCcw className="size-5" strokeWidth={1.75} aria-hidden />
+                </span>
+                <h2 className="text-base font-semibold text-ink">Reset semua data?</h2>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ===== Modal Pencairan Aset ===== */}
-      <AnimatePresence>
-        {showLiquidateModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-            onClick={() => setShowLiquidateModal(false)}
-          >
-            <motion.div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Pencairan aset portofolio"
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-              onClick={e => e.stopPropagation()}
-              className="w-full max-w-sm rounded-2xl border border-line bg-white p-6 shadow-sm"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-black text-forest">Cairkan Aset</h2>
-                  <p className="text-xs text-muted">Dana masuk kembali ke Saldo Dompet utama</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowLiquidateModal(false)}
-                  aria-label="Tutup"
-                  className="rounded-full p-1.5 text-muted transition-colors hover:bg-line"
-                >
-                  <X className="h-4 w-4" aria-hidden />
-                </button>
-              </div>
-
-              <div className="mt-4 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Pilih sumber pencairan">
-                {([
-                  { id: 'gold', label: 'Emas' },
-                  { id: 'reksadana', label: 'Reksadana' },
-                  { id: 'all', label: 'Semua' },
-                ] as const).map(opt => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={liquidateTarget === opt.id}
-                    onClick={() => setLiquidateTarget(opt.id)}
-                    className={`rounded-xl border px-2 py-2.5 text-xs font-bold transition-colors ${
-                      liquidateTarget === opt.id
-                        ? 'border-emerald-500 bg-emerald-50 text-brand'
-                        : 'border-line text-muted hover:border-slate-300'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              <label htmlFor="liquidateAmount" className="mt-4 block text-xs font-semibold text-muted">
-                Nominal pencairan (Rp)
-              </label>
-              <input
-                id="liquidateAmount"
-                type="number"
-                min={0}
-                inputMode="numeric"
-                placeholder="0"
-                value={liquidateAmount}
-                onChange={e => setLiquidateAmount(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm tabular-nums text-forest outline-none transition-colors focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100"
-              />
-
               <button
                 type="button"
-                onClick={handleLiquidate}
-                className="mt-4 w-full rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white transition-colors hover:bg-brand-dark"
+                onClick={() => setShowResetModal(false)}
+                aria-label="Tutup"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
-                Konfirmasi Pencairan
+                <X className="size-4" strokeWidth={1.75} aria-hidden />
               </button>
-            </motion.div>
-          </motion.div>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+              Tabungan, XP, streak, misi, rekening tersimpan, PIN, dan riwayat akan dihapus
+              permanen. Saldo dompet kembali ke Rp2.500.000.
+            </p>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowResetModal(false)}
+                className="h-12 flex-1 rounded-xl border border-hairline bg-surface px-4 text-sm font-medium text-ink-soft transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="h-12 flex-1 rounded-xl bg-danger px-4 text-sm font-semibold text-white transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                Ya, Reset
+              </button>
+            </div>
+          </BottomSheet>
         )}
       </AnimatePresence>
-    </div>
+      </div>
+    </MotionConfig>
   );
 }

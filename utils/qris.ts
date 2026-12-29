@@ -75,7 +75,9 @@ function parseAmount(tags: Map<string, string>): number | null {
   if (!Number.isFinite(value) || value <= 0) return null;
   // Cap the value so a physically printed QR with an absurd amount cannot corrupt state.
   if (value > 1_000_000_000) return null;
-  return Math.round(value);
+  const rounded = Math.round(value);
+  if (rounded <= 0) return null;
+  return rounded;
 }
 
 /** Merchant name: try tag 59 first, then the nested TLV inside tag 26. */

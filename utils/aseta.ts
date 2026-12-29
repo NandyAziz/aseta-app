@@ -116,8 +116,7 @@ const MASCOT_NAMES = [
   'Aseta Legenda',
 ] as const;
 
-function stageForLevel(level: number): { name: string; gif: string } {
-  const clamped = Math.min(MAX_LEVEL, Math.max(1, Math.floor(level) || 1));
+function stageForLevel(clamped: number): { name: string; gif: string } {
   return {
     name: MASCOT_NAMES[clamped - 1],
     gif: `/mascot${clamped}.gif`,
@@ -173,7 +172,7 @@ export const EVOLUTION_STAGES: readonly {
 
 /**
  * Total cumulative XP needed to reach `level` (index 0 = Lv 1).
- * For levels outside the range, the value is returned as-is.
+ * Out-of-range inputs clamp to the 1..MAX_LEVEL range.
  */
 export function cumulativeXpForLevel(level: number): number {
   const idx = Math.min(MAX_LEVEL, Math.max(1, Math.floor(level) || 1)) - 1;
@@ -195,18 +194,15 @@ export function getMascotLevel(balance: number): MascotInfo {
 // money is moved and nothing is locked outside the simulation.
 // ============================================================
 
-/** Default pocket — a realistic research-driven target (phone screen repair). */
-export const DEFAULT_GOAL_NAME = 'Perbaikan LCD HP';
-export const DEFAULT_GOAL_TARGET = 350_000;
-/** Editable target range, so the input and the progress bar stay sane. */
+/** Target bounds, so the input and the progress bar stay sane. */
 export const MIN_GOAL_TARGET = 10_000;
 export const MAX_GOAL_TARGET = 100_000_000;
 /** Max length of a user-typed goal name (the card uses it as `maxLength`). */
 export const MAX_GOAL_NAME_LENGTH = 40;
 
 export function clampGoalTarget(value: number): number {
-  if (!Number.isFinite(value)) return DEFAULT_GOAL_TARGET;
-  return Math.min(MAX_GOAL_TARGET, Math.max(MIN_GOAL_TARGET, Math.floor(value)));
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(MAX_GOAL_TARGET, Math.max(1, Math.floor(value)));
 }
 
 export interface GoalProgress {
@@ -219,8 +215,9 @@ export interface GoalProgress {
 }
 
 export function goalProgress(collected: number, target: number): GoalProgress {
-  const safeTarget = Math.max(1, Math.floor(target) || 1);
-  const safeCollected = Math.max(0, Math.floor(collected) || 0);
+  // Non-finite targets (e.g. Infinity) must never leak into progress maths.
+  const safeTarget = Number.isFinite(target) ? Math.max(1, Math.floor(target)) : 1;
+  const safeCollected = Number.isFinite(collected) ? Math.max(0, Math.floor(collected)) : 0;
   const saved = Math.min(safeCollected, safeTarget);
   return {
     saved,
@@ -228,6 +225,16 @@ export function goalProgress(collected: number, target: number): GoalProgress {
     percent: Math.min(100, Math.max(0, (saved / safeTarget) * 100)),
     reached: safeCollected >= safeTarget,
   };
+}
+
+/**
+ * Splits a real-savings total into the 60% gold pocket and 40% mutual-fund
+ * pocket while conserving every Rupiah (second pocket is the remainder).
+ */
+export function splitGoldFund(total: number): { gold: number; mutualFund: number } {
+  const safe = Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
+  const gold = Math.max(0, Math.round(safe * 0.6));
+  return { gold, mutualFund: safe - gold };
 }
 
 export function getXpProgress(balance: number): { current: number; next: number; percent: number } {
@@ -240,4 +247,145 @@ export function getXpProgress(balance: number): { current: number; next: number;
   const target = LEVEL_TARGETS[level - 1];
   const current = Math.min(target, Math.max(0, safe - prevCum));
   return { current, next: target, percent: Math.min(100, Math.max(0, (current / target) * 100)) };
+}
+
+// ============================================================
+// Mutation references, account masking & clamped liquidation split
+// ============================================================
+
+/** Deterministic 32-bit FNV-1a hash rendered as uppercase base-36. */
+export function deterministicHash(input: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i += 1) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36).toUpperCase().padStart(6, '0');
+}
+
+/**
+ * Deterministic reference id for a transaction. New rows carry `referenceId`;
+ * legacy rows derive a stable id from their own id + date (no randomness or
+ * clock reads during render).
+ */
+export function referenceIdForTransaction(tx: {
+  id: string;
+  referenceId?: string;
+  timestamp?: string;
+  date?: string;
+}): string {
+  if (typeof tx.referenceId === 'string' && tx.referenceId.trim() !== '') {
+    return tx.referenceId.trim();
+  }
+  const dateSource = `${tx.date ?? ''}|${tx.timestamp ?? ''}`;
+  let dayKey = '';
+  const ts = tx.timestamp ? Date.parse(tx.timestamp) : NaN;
+  if (!Number.isNaN(ts)) {
+    const d = new Date(ts);
+    dayKey = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(
+      d.getDate(),
+    ).padStart(2, '0')}`;
+  } else {
+    const stored = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(tx.date ?? '');
+    if (stored) {
+      dayKey = `${stored[3]}${stored[2].padStart(2, '0')}${stored[1].padStart(2, '0')}`;
+    } else {
+      dayKey = (tx.date ?? '').replace(/\D/g, '').slice(0, 8).padEnd(8, '0');
+    }
+  }
+  return `AST-${dayKey}-${deterministicHash(`${tx.id}|${dateSource}`)}`;
+}
+
+/** Keeps only digits from an account / phone number input. */
+export function sanitizeAccountNumber(raw: unknown): string {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return '';
+  return String(raw).replace(/\D/g, '').slice(0, 20);
+}
+
+/**
+ * Masks an account / phone number safely. Long numbers keep only the last 4
+ * digits; short numbers are fully masked so no full short number leaks.
+ */
+export function maskAccountNumber(raw: unknown): string {
+  const digits = sanitizeAccountNumber(raw);
+  if (digits === '') return '';
+  if (digits.length <= 4) return '•'.repeat(digits.length);
+  return `•••• ${digits.slice(-4)}`;
+}
+
+/** Trims and bounds a bank / e-wallet label. */
+export function sanitizeBankName(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().replace(/\s+/g, ' ').slice(0, 32);
+}
+
+export interface LiquidationSplitInput {
+  target: 'gold' | 'reksadana' | 'all';
+  amount: number;
+  goldBalance: number;
+  mutualFundBalance: number;
+}
+
+export interface LiquidationSplit {
+  goldOut: number;
+  fundOut: number;
+  total: number;
+  clamped: boolean;
+  ok: boolean;
+}
+
+/**
+ * Computes the actual pocket split for a liquidation without losing Rp1.
+ * `Keduanya` starts from a naive 60/40 split and clamps each side to its
+ * available pocket, shifting the remainder when a pocket is short.
+ */
+export function computeLiquidationSplit({
+  target,
+  amount,
+  goldBalance,
+  mutualFundBalance,
+}: LiquidationSplitInput): LiquidationSplit {
+  const safeAmount = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+  const goldAvailable = Number.isFinite(goldBalance) ? Math.max(0, Math.floor(goldBalance)) : 0;
+  const fundAvailable = Number.isFinite(mutualFundBalance)
+    ? Math.max(0, Math.floor(mutualFundBalance))
+    : 0;
+  if (safeAmount <= 0) {
+    return { goldOut: 0, fundOut: 0, total: 0, clamped: false, ok: false };
+  }
+  if (target === 'gold') {
+    const ok = safeAmount <= goldAvailable;
+    return {
+      goldOut: ok ? safeAmount : 0,
+      fundOut: 0,
+      total: ok ? safeAmount : 0,
+      clamped: false,
+      ok,
+    };
+  }
+  if (target === 'reksadana') {
+    const ok = safeAmount <= fundAvailable;
+    return {
+      goldOut: 0,
+      fundOut: ok ? safeAmount : 0,
+      total: ok ? safeAmount : 0,
+      clamped: false,
+      ok,
+    };
+  }
+  const totalAvailable = goldAvailable + fundAvailable;
+  if (safeAmount > totalAvailable) {
+    return { goldOut: 0, fundOut: 0, total: 0, clamped: false, ok: false };
+  }
+  const naiveGold = Math.round(safeAmount * 0.6);
+  const naiveFund = safeAmount - naiveGold;
+  let goldOut = Math.min(naiveGold, goldAvailable);
+  let fundOut = safeAmount - goldOut;
+  if (fundOut > fundAvailable) {
+    fundOut = fundAvailable;
+    goldOut = safeAmount - fundOut;
+  }
+  const clamped = goldOut !== naiveGold || fundOut !== naiveFund;
+  const ok = goldOut >= 0 && fundOut >= 0 && goldOut + fundOut === safeAmount;
+  return { goldOut, fundOut, total: goldOut + fundOut, clamped, ok };
 }

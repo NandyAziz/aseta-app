@@ -1,7 +1,7 @@
 'use client';
 
 import { activitiesFromHistory, type AsetaTab, type Activity } from '@/lib/aseta';
-import type { SavingsGoal, SavingsState } from '@/types';
+import type { SavingsGoal, SavingsState, Transaction } from '@/types';
 import { HeroBalance } from './hero-balance';
 import { QuickActions } from './quick-actions';
 import { PortfolioCard } from './portfolio-card';
@@ -14,11 +14,27 @@ type Props = {
   onNavigate: (tab: AsetaTab) => void;
   onDeposit: () => void;
   onUpdateGoal: (patch: Partial<SavingsGoal>) => void;
+  onDeleteGoal: () => void;
+  onCreateGoal: (draft: { name: string; target: number }) => void;
   onLiquidate: () => void;
+  onShowReceipt?: (tx: Transaction) => void;
+  pinEnabled?: boolean;
+  verifyPin?: (pin: string) => Promise<boolean>;
 };
 
-/** Executive overview — the Beranda view of the connected dashboard. */
-export function HomeView({ state, onNavigate, onDeposit, onUpdateGoal, onLiquidate }: Props) {
+/** Account-style Beranda view: flat surface sections separated by canvas gaps. */
+export function HomeView({
+  state,
+  onNavigate,
+  onDeposit,
+  onUpdateGoal,
+  onDeleteGoal,
+  onCreateGoal,
+  onLiquidate,
+  onShowReceipt,
+  pinEnabled = false,
+  verifyPin,
+}: Props) {
   const activities: Activity[] = activitiesFromHistory(state.history);
 
   function focusGoal() {
@@ -31,22 +47,37 @@ export function HomeView({ state, onNavigate, onDeposit, onUpdateGoal, onLiquida
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-6">
-      <div className="flex min-w-0 flex-col gap-6 lg:col-span-7">
-        <HeroBalance total={state.balance} wallet={state.walletBalance} />
-        <QuickActions onDeposit={onDeposit} onNavigate={onNavigate} onFocusGoal={focusGoal} />
-        <PortfolioCard total={state.balance} growth={state.growth} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
-        <LockedGoal
-          goal={state.goal}
-          saved={state.balance}
-          onUpdateGoal={onUpdateGoal}
-          onLiquidate={onLiquidate}
-        />
-        <MascotSummary balance={state.balance} onViewEvolution={() => onNavigate('evolve')} />
-        <RecentActivity items={activities} limit={4} onViewAll={() => onNavigate('history')} />
-      </div>
+    <div className="flex w-full min-w-0 flex-col gap-3">
+      <HeroBalance
+        total={state.balance}
+        wallet={state.walletBalance}
+        gold={state.goldBalance}
+        mutualFund={state.mutualFundBalance}
+      />
+      <QuickActions onDeposit={onDeposit} onNavigate={onNavigate} onFocusGoal={focusGoal} />
+      <MascotSummary totalXp={state.totalXp} onViewEvolution={() => onNavigate('evolve')} />
+      <PortfolioCard
+        total={state.balance}
+        gold={state.goldBalance}
+        mutualFund={state.mutualFundBalance}
+        growth={state.growth}
+      />
+      <LockedGoal
+        goal={state.goal}
+        saved={state.balance}
+        onUpdateGoal={onUpdateGoal}
+        onDeleteGoal={onDeleteGoal}
+        onCreateGoal={onCreateGoal}
+        onLiquidate={onLiquidate}
+        pinEnabled={pinEnabled}
+        verifyPin={verifyPin}
+      />
+      <RecentActivity
+        items={activities}
+        limit={4}
+        onViewAll={() => onNavigate('history')}
+        onSelect={onShowReceipt}
+      />
     </div>
   );
 }

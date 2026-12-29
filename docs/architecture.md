@@ -13,9 +13,10 @@
 aseta-app/
 ├── app/
 │   ├── layout.tsx           # Root layout: Geist font, metadata, lang="id"
-│   ├── page.tsx             # Landing v2 (server component): Deep Emerald hero +
-│                            #   /mascot3.gif, 3 benefit cards, simulator, CTA
-│   ├── globals.css          # Tailwind v4 (@import "tailwindcss") + @theme tokens
+│   ├── page.tsx             # Landing (server component): flat green-gold hero +
+│                            #   /mascot3.gif, benefits, simulator, evolution, CTA
+│   ├── globals.css          # Tailwind v4 (@import "tailwindcss") + semantic tokens
+│                            #   from DESIGN.md (`--bg-canvas`, `--brand-primary`…)
 │   ├── icon.svg             # Official ASETA favicon (fractional-circle mark)
 │   ├── favicon.ico          # Same mark, rasterized 32px PNG-in-ICO fallback
 │   ├── apple-icon.png       # 180×180 Apple touch icon, full-bleed #064E3B
@@ -64,6 +65,7 @@ aseta-app/
 │   └── file.svg · globe.svg · next.svg · vercel.svg · window.svg
 │                           # Leftover create-next-app templates — not referenced by any
 │                           # code file (DO NOT delete without permission)
+├── DESIGN.md                # Design system: green-gold tokens, flat surfaces, sheets
 ├── docs/architecture.md     # This document
 ├── AGENTS.md                # Agent context summary (new content BELOW the nextjs-agent-rules block)
 ├── PROJECT_STATE.md         # Feature progress & roadmap
@@ -83,20 +85,20 @@ aseta-app/
   Reset/Cairkan modals and the toast; the visible UI lives in
   `components/aseta/`.
 - `app/page.tsx` is a *server component* (no `'use client'`) because it only
-  renders the self-contained `HeroMascot3D` and `QrisRoundUpSimulator`.
+  renders the self-contained `QrisRoundUpSimulator` and static landing sections.
 
 ---
 
 ## 2. Component Roles & Data Flow
 
-### `app/page.tsx` (Landing v2)
+### `app/page.tsx` (Landing)
 
-- Renders the header, a Deep Emerald hero panel with the `/mascot3.gif` dragon
-  and CTA to `/dashboard`, three benefit cards, `QrisRoundUpSimulator`, the
-  "Cara kerja" card, the evolution strip, a final CTA and the footer.
+- Renders a flat hairline header, a green-gold hero with `/mascot3.gif` and
+  CTA to `/dashboard`, factual benefit steps, the phone-framed
+  `QrisRoundUpSimulator`, the evolution strip, a final CTA and the footer.
 - Holds no application state — all state lives in the simulator child.
 - `HeroMascot3D` remains available (egg fallback / optional Spline) but is not
-  mounted on the landing page in v2.
+  mounted on the landing page.
 
 ### `components/HeroMascot3D.tsx`
 
@@ -116,11 +118,13 @@ aseta-app/
 ### `components/QrisRoundUpSimulator.tsx`
 
 - Local state `amountText` (digits-only string). Computes pure derivations:
-  `roundUp = calculateRoundUp(amount)` and `xpGain = Math.round(roundUp /
-  XP_PER_RUPIAH)`.
-- Below "Total jadi setelah dibulatkan" there is a mini 60/40 allocation bar
-  (`goldShare = roundUp * 0.6`, `reksaShare` = the remainder) that updates in
-  real time.
+  `roundUp = calculateRoundUp(amount)` and `xpGain = Math.round(roundUp *
+  XP_PER_RUPIAH)` with `XP_PER_RUPIAH = 1`.
+- Allocation uses the canonical `splitGoldFund(roundUp)` helper (no ad-hoc
+  percentage math) and renders as a flat phone-app frame matching
+  `QrisRoundUp`.
+- Wrapped in Framer Motion `MotionConfig reducedMotion="user"` so number
+  ticker animations respect reduced motion.
 - **Not connected to dashboard state** — landing simulator figures never affect
   any balance.
 
@@ -167,72 +171,14 @@ Legacy components in `components/dashboard/` (kept, not rendered):
 The `bare` prop and `data-tour` markers are legacy hooks from the removed
 shell; they are no longer wired to any active UI or tour.
 
-### Beranda tab layout (legacy, no longer rendered)
+### Legacy shell layouts (removed)
 
-Main grid `grid grid-cols-1 items-start gap-6 lg:grid-cols-12` with **two column
-wrappers** (not per-card auto-placement) so each column's height follows its own
-content and no dangling whitespace appears:
-
-| | Mobile (single column) | Desktop `lg:` |
-|---|---|---|
-| Left column (`lg:col-span-7`) | mascot hero card (mascot stage → asset breakdown (the primary figure lives in the header badge) → XP bar → "Misi Harian (n/3)" chip `lg:hidden`), then the 2-tab analytics widget, then "Kantong Tujuan" (`LockedGoalCard`) | mascot hero card (card body split into 2 inner columns **weighted `lg:grid-cols-[3fr_2fr]`**: mascot stage (with the gif at `lg:h-36`) \| asset summary + XP, no chip), then Portfolio Allocation, then "Kantong Tujuan" (`LockedGoalCard`) |
-
-The mobile bar (`header` `md:hidden`) carries the logo + "ASETA" on the left
-and the **Total Tabungan** badge on the right (`text-[10px] text-muted` label
-above a `text-sm font-semibold tabular-nums text-forest` figure). That badge is
-where the primary figure lives on mobile, so `TotalAssetsSummary` hides its own
-figure block below `lg`. Both read from the same `investedPortion` (the portfolio
-balance), so mobile and desktop can never display different numbers, and the
-headline always matches the amount split 60/40 by `PortfolioAllocation`. The
-wallet is a separate breakdown row — the source of transactions, not invested
-assets. The bar is a compact one-row `h-14`. At `lg:` the mobile header is not
-rendered at all (the sticky, scrollable `md:flex` sidebar, `w-56`, takes over)
-and the hero card shows the "Total Tabungan & Aset" headline again as normal.
-
-Sidebar and container sizing are tuned for 1366×768 laptops: the desktop
-sidebar is `w-56`, every tab `main` uses `px-4` on mobile and `px-5` at `md:`,
-with `pt-4` and `pb-24` on mobile (`md:pb-4` when the bottom nav is gone). Card
-internals tighten at `lg:` (`lg:p-4`, `lg:gap-2`/`lg:gap-3`) while the two column
-wrappers keep the mandatory `gap-6` spacing.
-
-| Right column (`lg:col-span-5`) | Misi Hari Ini (`hidden lg:block`) → Batas Harian (closed accordion) | Misi Hari Ini (`hidden lg:block`) → Proyeksi Tabungan → Batas Harian (fully open) |
-
-The **Transaksi Cepat** card has been removed entirely from the Beranda feed at
-every screen size (mobile & desktop); the right column now focuses on missions,
-projection, and the daily limit. Quick-deposit actions remain available in the
-"Scan" tab, which uses `QuickTransactions` with the "Bayar" label — so
-`handleQuickSave()` and `QUICK_PRESETS` stay in use and the component is not
-imported needlessly.
-
-The **Misi Hari Ini** relocation is mobile-specific (`< lg`):
-
-- **Mobile** — the quest card is hidden from the Beranda feed
-  (`hidden lg:block`), moves to the "Evolusi" tab, and is reached via the
-  interactive chip `🎯 Misi Harian (n/3)` below the XP bar in the mascot hero
-  card. Pressing the chip calls `setActiveTab('evolve')` so the user jumps
-  straight to the quest list to claim XP. The `n` counter counts quests that
-  are **done (whether claimed or not)** — `missionsDone` — while a separate
-  `missionsClaimable` derivation (done but unclaimed) lights the chip up in
-  gold (`border-gold/60 bg-gold/10`) and swaps the `ChevronRight` icon for a
-  gold pill `✨ n siap diklaim`. Both derive from quest status guarded by
-  `isMounted`. When a quest is claimable, a small **gold pulse dot**
-  (`.quest-dot-pulse` keyframe in `globals.css`, disabled under
-  `prefers-reduced-motion`) also appears on the "Evolusi" item in the mobile
-  bottom nav and the desktop sidebar. The first successful round-up of the
-  day additionally points at the claim via the success toast:
-  "Berhasil! +Rp… — misi ☕ siap diklaim di tab Evolusi".
-- **Desktop `lg:`** — the original layout is preserved: the quest card stays
-  visible in the Beranda right column, the chip is hidden (`lg:hidden`), and the
-  quest slot in the "Evolusi" tab is hidden too so nothing is duplicated.
-
-### Scan tab layout
-
-The Scan tab uses its own 12-column grid with two wrapper columns:
-`lg:col-span-5` holds the "Scan QRIS" card (compact `h-56` / `sm:h-64` camera
-frame with thin corner-bracket viewfinder accents), and `lg:col-span-7` holds
-`QuickTransactions` ("Preset Belanja", button label "Bayar") plus the manual
-entry card (button label "Bayar & Tabung"). Mobile stacks the two columns in the
-same order. No new route or state is involved — the camera flow is unchanged.
+The old multi-tab shell, sidebar/desktop 12-column Beranda grid, mobile
+Total Tabungan header badge, 12-column Scan grid and legacy `DailyMissions`
+/ `EvolveGuideView` walkthrough were removed when the centred 430px
+`components/aseta/` views replaced the legacy shell. The files under
+`components/dashboard/`, `components/EvolveGuideView.tsx` and
+`components/mascot-stage.tsx` remain unrendered reference code only.
 
 ### Active layout — four genuinely distinct views (`components/aseta/`)
 
@@ -244,10 +190,10 @@ a short enter/exit transition, disabled under `prefers-reduced-motion`.
 
 | Tab | Component | Contents |
 |---|---|---|
-| Beranda | `home-view.tsx` | Hero Balance, 4 Quick Actions, PortfolioCard (60/40), LockedGoal, compact MascotSummary and up to 4 recent activities with "Lihat semua" → Riwayat. Quick Actions navigate to Scan/Evolusi, trigger a manual deposit, or focus the goal card. |
-| Scan | `scan-view.tsx` | `lg:grid-cols-12`: left (5) camera frame with viewfinder brackets, `getUserMedia` start/stop and a safe fallback when permission/API is missing; right (7) `QrisRoundUp` with presets, manual amount and the daily-cap panel. Camera preview is simulation only — no real QR transaction. |
-| Riwayat | `history-view.tsx` | Summary cards (transaction count + total saved), merchant search, "Semua / 7 Hari / 30 Hari" chips and the full transaction list grouped under local-day headings. "Now" is filled by an effect so render stays pure and is passed to the list as `now`. |
-| Evolusi | `evolve-view.tsx` | `lg:grid-cols-12`: left (5) mascot stage with an Lv 1–10 slider (`/mascot1.gif`…`/mascot10.gif`, default = current level) and XP target; right (7) daily missions with claim buttons and 4 compact horizontal "Cara Kerja Aseta" rows. |
+| Beranda | `home-view.tsx` | Single-column flat stack inside the 430px frame: solid-brand Hero Balance (total, dual pockets), 4 Quick Actions, MascotSummary strip, PortfolioCard (60/40), LockedGoal and up to 4 recent activities with "Lihat semua" → Riwayat. |
+| Scan | `scan-view.tsx` | Single column: `#0D1110` viewfinder with thin corners, `Mode Simulasi QRIS` pill, `getUserMedia` start/stop and safe fallback when permission/API is missing; below it `QrisRoundUp` with presets, manual amount and the daily-cap panel. Camera preview is simulation only — no real QR transaction. |
+| Riwayat | `history-view.tsx` | Flat two-column recap (transaction count + total saved), subtle merchant search, horizontally scrollable "Semua / 7 Hari / 30 Hari" chips and the full transaction list grouped under local-day headings. "Now" is filled by an effect so render stays pure and is passed to the list as `now`. |
+| Evolusi | `evolve-view.tsx` | Single column: calm flat mascot stage with an Lv 1–10 slider (`/mascot1.gif`…`/mascot10.gif`, default = current level) and XP target; daily missions with claim buttons and 4 compact "Cara Kerja Aseta" rows. |
 
 Shared rules:
 
@@ -258,65 +204,44 @@ Shared rules:
   delegates to `utils/aseta.ts` (`calculateRoundUp`, `getMascotLevel`,
   `getXpProgress`, `formatRupiah`, `goalProgress`, `clampGoalTarget`,
   `GREET_TAP_TARGET`).
-- Mascot gifs come from `getMascotLevel(balance).gif` and
+- Mascot gifs come from `getMascotLevel(totalXp).gif` and
   `mascotInfoForLevel(level).gif` (Lv 1–10). Claim buttons call `claimQuest()`.
 - QRIS presets and manual amounts use `calculateRoundUp()` with the same
   daily-cap and wallet guards; presets can be paid repeatedly and are disabled
   (muted) only when the round-up exceeds the remaining cap or the wallet. The
   "Sisa limit hari ini" badge opens a compact panel that edits `state.dailyCap`
-  through `handleSaveDailyCap()`. XP is added by `commitSavings()` (balance is XP).
-- `PortfolioCard` plots only real `growth` snapshots, splits `balance` 60/40
-  with `Math.round(balance * 0.6)`, and shows a rupiah growth difference only
-  when at least two snapshots exist; below that the badge is hidden (no
-  fallback percentage). `RecentActivity` renders compact two-line
-  rows: merchant/transaction name as the title, then local `HH:mm` plus either
-  "Setoran langsung" (direct deposit, gold Wallet icon) or the purchase and
-  paid amounts (QRIS round-up, emerald Repeat icon), with the saved amount on
-  the right. `limit = 4` on Beranda with hairline dividers and `py-3`;
-  `limit = 0` in Riwayat buckets the full list by local day via
-  `groupActivitiesByDay()` under "Hari Ini" / "Kemarin" / "2 Des 2026" headings.
-- `components/aseta/dashboard.tsx` hosts one global simulation banner below
-  `<main>` ("Mode Simulasi Edukasi …") so every tab shares a single disclaimer;
-  the root reserves `pb-28 md:pb-10` to clear the fixed bottom tab bar.
-- The Reset Data and Cairkan Dana modals and the toast remain in `page.tsx`
-  outside the views, so all actions share them.
+  through `handleSaveDailyCap()`. `commitSavings()` adds real savings to the
+  60/40 pockets and XP to cumulative `totalXp` (mission claims add XP only).
+- `PortfolioCard` plots only real `growth` snapshots, reads the real
+  `goldBalance` / `mutualFundBalance` pockets, and shows a rupiah growth
+  difference only when at least two snapshots exist; the snapshot badge and
+  growth figure are hidden below two snapshots (no fallback percentage).
+  `RecentActivity` renders dense `divide-y` rows: 36px tinted icon, merchant /
+  transaction title, local `HH:mm` plus "Setoran langsung" or purchase/paid
+  amounts; liquidation rows show neutral `−Rp…` with a small `Emas` /
+  `Reksadana` / `Kedua aset` label. `limit = 4` on Beranda; `limit = 0` in
+  Riwayat buckets the full list by local day via `groupActivitiesByDay()`
+  under "Hari Ini" / "Kemarin" / "2 Des 2026" headings.
+- `components/aseta/dashboard.tsx` renders the centred `max-w-[430px]` app
+  frame (hairline side borders on desktop, full-bleed mobile), flat 56px
+  `TopNav`, four views and the solid `BottomTabBar` (safe-area aware). One
+  global simulation note sits below the views inside `<main>`.
+- Setor Manual, Cairkan Aset, Reset Data and goal unlock/delete/withdraw
+  confirmations use the mobile bottom-sheet pattern (handle, `bg-black/45`
+  backdrop, safe-area padding, 44px close, focus trap / Escape / focus restore).
+  The Reset/Cairkan sheets and toast remain in `page.tsx`; goal confirmation
+  sheets stay inside `#kantong` so scoped selectors keep working.
+- Visual rules (tokens, flat surfaces, hairline dividers, typography, bottom
+  sheets) are documented in `DESIGN.md`; components use semantic CSS variables
+  instead of raw hex values.
 
-### Landing page — fintech v2 (`app/page.tsx`)
+### Landing page — flat green-gold (`app/page.tsx`)
 
-Alabaster (`--color-ivory`) canvas, a Deep Emerald hero panel
-(`bg-linear-to-br from-brand-dark via-brand to-brand`), Warm Gold accents and
-the real `/mascot3.gif` dragon. Three short benefit cards, the interactive
-round-up simulator, the 3-step walkthrough, the 4-stage evolution strip and a
-final CTA all link to `/dashboard`. The server component renders no app state.
-
-### Mission rows are never dead ends
-
-`DailyMissions` accepts an optional **`onNavigate?: (tab: 'scan' | 'home') => void`**
-(the page passes `setActiveTab`). While a quest is not done, its passive
-"Belum selesai" pill becomes a compact action button — "Belum selesai ·
-Buka Scan" for the ☕ QRIS and 🪙 deposit quests (`onNavigate('scan')`), and
-"Belum selesai · Sapa Aseta" for the 🐉 greet quest (`onNavigate('home')`).
-Buttons keep the `min-h-11 sm:min-h-0` touch-target standard and carry a full
-`aria-label`/`title` describing where the action leads.
-
-### "Evolusi & Panduan" tab layout (`components/EvolveGuideView.tsx`)
-
-Grid `grid grid-cols-1 items-start gap-6 lg:grid-cols-12`. The "Misi Hari Ini"
-card is injected through a **`missions?: ReactNode` slot** from
-`app/dashboard/page.tsx` wrapped in `lg:hidden`, which keeps this view purely
-presentational — it never touches state and only shows quests on mobile. The
-preview slider receives `currentLevel` from the dashboard balance and starts
-there; it only diverges once the user moves the slider (`previewLevel` state).
-The walkthrough uses the `±4,2%` symbol.
-
-| | Mobile | Desktop `lg:` |
-|---|---|---|
-| Evolution card (`LevelShowcase`) | row 1 | left column `lg:col-span-5` |
-| Misi Hari Ini card (`missions` slot) | row 2, directly below the evolution card | hidden (`lg:hidden`) |
-| "Cara Kerja Aseta" walkthrough | row 3 | right column `lg:col-span-7`, card `sm:grid-cols-2` |
-
-Breakpoint-specific cards are wrapped in `<div className="hidden lg:block">` /
-`lg:hidden` rather than stacking `hidden` with `flex` on the same element.
+`--bg-canvas` background, flat hairline surfaces, solid `--brand-primary` CTAs
+and gold accents, with the real `/mascot3.gif` dragon in a calm stage card.
+Short benefit/how-it-works/evolution sections, the phone-framed interactive
+round-up simulator (`components/QrisRoundUpSimulator.tsx`) and final CTA link to
+`/dashboard`. The server component renders no app state.
 
 ---
 
@@ -326,16 +251,19 @@ Breakpoint-specific cards are wrapped in `<div className="hidden lg:block">` /
 
 | Field | Type | Default (`INITIAL_STATE`) | Notes |
 |---|---|---|---|
-| `balance` | number | `0` | Total savings **and the mascot's cumulative XP** |
-| `dailyCap` | number | `20000` | Daily round-up ceiling (`MAX_DAILY_CAP` = 10,000,000) |
-| `todaySavings` | number | `0` | Today's accumulated round-up |
-| `history` | `Transaction[]` | `[]` | Max **50** most recent entries (index 0 = newest) |
+| `balance` | number | `0` | Real-savings total; always equals `goldBalance + mutualFundBalance` |
+| `goldBalance` | number | `0` | Emas Digital pocket (60% of real savings, Rp1-safe remainder split) |
+| `mutualFundBalance` | number | `0` | Reksadana Pasar Uang pocket; `splitGoldFund(total)` sets `fund = total - gold` |
+| `totalXp` | number | `0` | Cumulative lifetime XP; never decreases on cash-out |
+| `dailyCap` | number | `20000` | Daily cap covering QRIS round-ups + manual deposits (`MAX_DAILY_CAP` = 10,000,000) |
+| `todaySavings` | number | `0` | Today's accumulated QRIS round-ups + manual deposits |
+| `history` | `Transaction[]` | `[]` | Max **50** most recent entries (index 0 = newest), including liquidation rows |
 | `walletBalance` | number | `2500000` | Simulated wallet balance |
 | `streak` | number | `0` | Consecutive days |
 | `lastActiveDate` | string | `''` | `YYYY-MM-DD` of last activity |
 | `quests` | `QuestState` | see below | Daily quests |
-| `growth` | number[] | `[]` | `balance` snapshots, max **7** entries |
-| `goal` | `SavingsGoal` | `{ name: 'Perbaikan LCD HP', target: 350000, locked: true }` | Locked goal pocket ("Kantong Tujuan"). Progress is derived from `balance`; no separate allocation |
+| `growth` | number[] | `[]` | Real-savings snapshots, max **7** entries |
+| `goal` | `SavingsGoal \| null` | `null` | Optional goal pocket ("Kantong Tujuan"). `null` renders the empty state with a manual "Buat Target Tabungan" form; there is no default/dummy seed. Progress derives from `balance`; no separate allocation |
 
 ### `QuestState`
 
@@ -346,11 +274,14 @@ Note: `depositDone` is **not stored** — it is derived at render time from
 
 ### `Transaction`
 
-`id` (string from `Date.now()`), `merchantName`, `originalAmount`,
-`roundedAmount` (= original + roundUp), `savingsAmount` (= roundUp),
-`timestamp` (ISO), `date` (`toLocaleDateString('id-ID')`). `lib/aseta.ts`
-derives a local `HH:mm` and a `YYYY-MM-DD` day bucket from `timestamp`;
-entries with an unparseable timestamp fall back to `date` alone.
+`id` (unique string via `crypto.randomUUID()` with fallback),
+`merchantName`, `originalAmount`, `roundedAmount` (= original + roundUp),
+`savingsAmount` (= roundUp or full deposit amount), `timestamp` (ISO), `date`
+(`toLocaleDateString('id-ID')`). Liquidation rows additionally carry
+`direction: 'liquidation'`, `asset: 'gold' | 'fund' | 'both'`, `goldAmount`
+and `fundAmount`. `lib/aseta.ts` derives a local `HH:mm` and a `YYYY-MM-DD` day
+bucket from `timestamp`; entries with an unparseable timestamp fall back to
+`date` alone.
 
 ### localStorage keys
 
@@ -362,26 +293,30 @@ entries with an unparseable timestamp fall back to `date` alone.
 
 ### `normalizeState(parsed)` & migration rules
 
-Called only after `isValidSavingsState()` passes (required: `balance`,
-`dailyCap`, `todaySavings` are numbers and `history` is an array).
-Normalization steps:
+Called only after `isValidSavingsState()` passes. Normalization steps:
 
-1. `{ ...INITIAL_STATE, ...parsed }` — new fields absent from old data
-   **automatically get their default** from `INITIAL_STATE` (safe forward
-   migration).
+1. `{ ...INITIAL_STATE, ...parsed }` — new fields absent from old data get
+   their default from `INITIAL_STATE` (safe forward migration).
 2. Numbers normalized via `num(v, fallback)` (must be `number` +
    `Number.isFinite`), then `Math.max(0, …)` for `balance`, `dailyCap`,
-   `todaySavings`, `walletBalance`.
-3. `quests: { ...INITIAL_STATE.quests, ...parsed.quests }` — merged field by
-   field.
-4. `growth`: if an array → each element forced ≥ 0 then `.slice(-7)`; if not an
-   array → `[]`.
-5. `history`: if an array, used as-is, otherwise `[]`. `streak`:
-   `Math.max(0, Math.floor(...))`. `lastActiveDate`: if a string it is used,
-   otherwise `''`. `goal`: `normalizeGoal(parsed.goal)` — name trimmed to
-   `MAX_GOAL_NAME_LENGTH` (falls back to `DEFAULT_GOAL_NAME` when blank), target
-   clamped by `clampGoalTarget()`, `locked` coerced to a boolean (default `true`).
-6. Corrupt JSON / blocked localStorage → straight to `INITIAL_STATE` without
+   `todaySavings`, `walletBalance`, `streak`.
+3. Legacy single-`balance` migration: when `goldBalance`/`mutualFundBalance`
+   are absent, `splitGoldFund(balance)` derives both pockets (Rp1-safe:
+   `mutualFund = balance - gold`) and `totalXp` defaults to `balance`.
+   When pockets are present, `balance` is recomputed as their sum so the
+   invariant always holds.
+4. `quests`: per-field type validation merged onto `INITIAL_STATE.quests`.
+5. `growth`: if an array → each finite item forced ≥ 0 then `.slice(-7)`; if
+   not an array → `[]`.
+6. `history`: non-array → `[]`; invalid items (`null`, non-object, non-string
+   `merchantName`, non-finite amounts) are sanitized/dropped. `goal`:
+   `normalizeGoal(parsed.goal)` — `null`/missing/corrupt values and legacy
+   seeded example goals (including saves where the old `isExample` flag was
+   already stripped) become `null`; valid legacy goals keep a
+   trimmed name (`MAX_GOAL_NAME_LENGTH`) and finite target `> 0` (capped at
+   `MAX_GOAL_TARGET`), with `locked` coerced to boolean (default `true` when
+   absent). The removed `isExample` field is stripped from normalized output.
+7. Corrupt JSON / blocked localStorage → straight to `INITIAL_STATE` without
    crashing.
 
 ### Daily reset (`applyDailyReset(prev, today)`)
@@ -400,10 +335,10 @@ streak, growth, and the locked goal pocket are **preserved**.
   **5000 · 10000 · 20000 · 40000 · 80000 · 160000 · 320000 · 640000 · 1280000 · 2560000**.
 - Cumulative thresholds (`LEVEL_CUMULATIVE`, total XP needed to advance *from*
   that level): **5000 · 15000 · 35000 · 75000 · 155000 · 315000 · 635000 · 1275000 · 2555000 · 5115000**.
-- `getMascotLevel(balance)`: balance is floored and forced ≥ 0; the level
-  starts at 1 and rises while `balance >= LEVEL_CUMULATIVE[level-1]` (max Lv
-  10).
-- `getXpProgress(balance)`: `current = balance - LEVEL_CUMULATIVE[level-2]`
+- `getMascotLevel(xp)`: `xp` (the dashboard passes `totalXp`) is floored and
+  forced ≥ 0; the level starts at 1 and rises while
+  `xp >= LEVEL_CUMULATIVE[level-1]` (max Lv 10).
+- `getXpProgress(xp)`: `current = xp - LEVEL_CUMULATIVE[level-2]`
   (Lv 1 → 0), `next = LEVEL_TARGETS[level-1]`, `percent = current/next*100`
   (clamped 0–100); at Lv 10 → `{ current: 2560000, next: 2560000, percent: 100 }`.
 - Level titles (`LEVEL_TITLES`): "Penabung Pemula" → "Pengumpul Koin" →
@@ -419,12 +354,14 @@ streak, growth, and the locked goal pocket are **preserved**.
 
 ### XP
 
-- **In the dashboard, `balance` IS the XP** — every round-up and quest reward
-  increases `balance` directly, so the mascot level rises from that same
-  balance.
-- Landing simulator: `XP_PER_RUPIAH = 10` →
-  `xpGain = Math.round(roundUp / 10)` (10 rupiah of round-up = 1 XP). This
-  simulator does not affect the dashboard.
+- **Canonical XP rate: 1 Rupiah = 1 XP**, stored in cumulative `totalXp`.
+  Real savings (QRIS round-ups + manual deposits) increase `totalXp` by their
+  saved amount; mission claims add only `totalXp` rewards (100/200/50) and
+  never touch `balance` or the pockets. `totalXp` never decreases on cash-out.
+  Legacy state migrates with `totalXp = balance`.
+- Landing simulator uses the same rate: `XP_PER_RUPIAH = 1` →
+  `xpGain = Math.round(roundUp * XP_PER_RUPIAH)` (copy: "1 rupiah = 1 XP untuk
+  Aseta").
 
 ### Round-up — `calculateRoundUp(amount)`
 
@@ -437,26 +374,39 @@ streak, growth, and the locked goal pocket are **preserved**.
 
 ### Kantong Tujuan (locked goal) — `utils/aseta.ts`
 
-- Constants: `DEFAULT_GOAL_NAME = 'Perbaikan LCD HP'`,
-  `DEFAULT_GOAL_TARGET = 350_000`, `MIN_GOAL_TARGET = 10_000`,
-  `MAX_GOAL_TARGET = 100_000_000`, `MAX_GOAL_NAME_LENGTH = 40`.
-- `clampGoalTarget(v)` clamps to `[MIN_GOAL_TARGET, MAX_GOAL_TARGET]`; a
-  non-finite input falls back to `DEFAULT_GOAL_TARGET`.
+- Constants: `MIN_GOAL_TARGET = 10_000` (legacy UI only), `MAX_GOAL_TARGET =
+  100_000_000`, `MAX_GOAL_NAME_LENGTH = 40`. There is no default goal seed.
+- `clampGoalTarget(v)` clamps targets to `[1, MAX_GOAL_TARGET]`; a non-finite
+  input falls back to `1` (never a fabricated default target).
 - `goalProgress(collected, target)` → `{ saved, remaining, percent, reached }`.
-  `saved` is capped at the target, so the bar never passes 100%.
+  `saved` is capped at the target, so the bar never passes 100%; non-finite
+  inputs are sanitized so outputs stay finite and non-negative.
 - **Progress is derived from `balance`** (the same figure the 60/40 split uses) —
   the pocket moves no money, so the portfolio split stays untouched.
-- Locking is UI-only positive friction: `Cairkan Dana` and the `Kunci Kantong`
-  toggle both open a one-step warning panel before `locked` becomes `false`.
-  Default is `locked: true`, and `handleReset()` restores the default object.
+- Fresh state and **Reset Data** start with `goal: null`; there is no
+  default/Contoh/Dummy seed. The empty state offers **Buat Target Tabungan**
+  with empty Name/Target fields (placeholders only) and an active **Cairkan
+  Dana** button. User-created goals start unlocked and can be locked, unlocked,
+  edited, or deleted back to `null`.
+- Target draft is a digits-only string (`inputMode="numeric"`) that may be
+  cleared to `""` without snap-back; drafts reset on cancel/exit. Validation
+  runs on submit only (name non-empty after trim, target `> 0`), inline errors
+  clear when typing, and an invalid submit keeps the form open.
+- `handleReset()` restores `goal: null` with the rest of `INITIAL_STATE`.
 
 ### 60/40 portfolio split & returns — dashboard
 
-- `goldValue = Math.round(balance * 0.6)` (Emas Digital),
-  `reksaValue = balance - goldValue` (Reksadana Pasar Uang). Liquidation
-  (`handleLiquidate`) uses the same gold-share formula.
-- Monthly return: `monthlyReturn = Math.round((balance * 0.042) / 12)`, shown in
-  the UI with the label **"+4.2% p.a"**.
+- The authoritative pockets are `goldBalance` and `mutualFundBalance`;
+  `splitGoldFund(total)` sets `gold = Math.round(total * 0.6)` and
+  `mutualFund = total - gold`, so `gold + fund === total` with no lost Rp1.
+  `PortfolioCard` reads these pockets directly instead of recomputing from
+  `balance`.
+- Liquidation offers three modes — `Emas Digital`, `Reksadana`, `Keduanya`
+  (options with Rp0 are disabled) — debits only the selected pocket(s), credits
+  `walletBalance`, appends a liquidation history row with asset detail, and
+  leaves `totalXp`/level unchanged.
+- The hero balance shows no hard-coded return percentage; `portfolio-card.tsx`
+  shows growth only from real `growth` snapshots (≥ 2).
 - `GOLD_GRAM_PRICE = 1_200_000` Rp/gram (a simulated figure) →
   `goldGrams = goldValue / GOLD_GRAM_PRICE` for the gram display.
 - The **Proyeksi Tabungan** widget (`SavingsProjection`) is a full card in the
@@ -479,33 +429,35 @@ streak, growth, and the locked goal pocket are **preserved**.
 | 🪙 Deposit | `todaySavings >= 5000` (derived at render, not stored) | **+200 XP** |
 | 🐉 Greet | `greetCount >= 3` (mascot taps) | **+50 XP** |
 
-Every mascot tap in the dashboard also spawns a floating "+50 XP" particle
-(`xpBurstId` used as the `key`, one-shot Framer Motion animation).
+Every mascot tap in the active Evolusi view replays a bounce, a short
+Indonesian speech bubble, and a one-shot "+50 XP" particle (CSS classes,
+disabled under `prefers-reduced-motion`).
 
 ### Touch targets & micro-interactions
 
-- Compact buttons (presets, "Klaim XP", "Cairkan Dana", "Simpan", "Bayar") use
-  `min-h-11 sm:min-h-0` → touch height ≥ 44px on mobile, restored automatically
-  on desktop. Labels use text only — **never a literal arrow** (neither `->`
-  nor `→`) anywhere.
+- Compact buttons (presets, "Klaim XP", "Cairkan Dana", "Simpan", "Bayar")
+  use `min-h-11` so touch targets stay ≥ 44px at every breakpoint. Labels use
+  text only — **never a literal arrow** (neither `->` nor `→`) anywhere.
 - The mobile bottom nav (`md:hidden fixed bottom-0`) gives all four tab buttons
   `min-h-11` and pads the row with
-  `pb-[max(0.375rem,env(safe-area-inset-bottom))]`; the dashboard root reserves
-  `pb-28 md:pb-10` so the last transaction row and the global simulation banner
-  clear the nav on tall 6.7-inch phones.
+  `pb-[max(0.4rem,env(safe-area-inset-bottom))]`; the 430px app frame reserves
+  `pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-0` so the raised Scan
+  tab and content clear the bar on notched phones.
 - The "Batas Harian" input uses `type="text" inputMode="numeric"`, non-digit
   filtering and `clampDailyCap()`. Its displayed value is grouped with
   Indonesian separators (`20.000`), so `maxLength` uses the formatted length of
   `MAX_DAILY_CAP` (10 chars) while the parent state stays a clean number.
   Browsers ignore `maxLength` on `type="number"`, which is why `text` was chosen.
-- Sliders (`input[type=range]`) use `h-11 sm:h-5` so their hit area is
-  adequate on touch screens.
-- Primary action buttons use `transition-all duration-200 active:scale-95`; cards
-  use `shadow-sm` + `hover:shadow-md`.
+- Sliders (`input[type=range]`) use `h-11` so their hit area is adequate
+  on touch screens.
+- Primary action buttons use flat `--brand-primary` fills with a pressed tone;
+  cards and sheets are flat hairline surfaces without drop shadows.
 
 A claim is only valid when the quest is complete and not yet claimed; the reward
-directly increases `balance` and pushes to `growth`, then sets the matching
-`*Claimed` flag. All flags reset automatically when `quests.date` ≠ today.
+increases only `totalXp` (never `balance`, pockets, or `growth`), then sets the
+matching `*Claimed` flag. Side effects (coin sound, confetti, toast) fire once
+after a validated commit. All flags reset automatically when `quests.date` ≠
+today.
 
 ### Streak — inside `commitSavings()`
 

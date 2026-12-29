@@ -31,8 +31,8 @@ export const MERCHANTS: readonly Merchant[] = [
 
 export type QuestKind = 'qris' | 'deposit' | 'greet';
 
-/** The four sections of the single connected dashboard view. */
-export type AsetaTab = 'home' | 'scan' | 'history' | 'evolve';
+/** The dashboard tabs plus the focused settings sub-screen. */
+export type AsetaTab = 'home' | 'scan' | 'history' | 'evolve' | 'settings';
 
 /** XP rewards for the three daily quests, shared with the dashboard claims. */
 export const QUEST_REWARDS: Record<QuestKind, number> = {
@@ -101,10 +101,19 @@ export function transactionClock(tx: Transaction): string {
   return `${hh}:${mm}`;
 }
 
-/** Local day bucket for a transaction; unparseable timestamps use the stored label. */
+/** Normalize the stored `dd/mm/yyyy` label into a `YYYY-MM-DD` day key. */
+function normalizeStoredDate(value: string): string {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+  if (!match) return value;
+  const day = match[1].padStart(2, '0');
+  const month = match[2].padStart(2, '0');
+  return `${match[3]}-${month}-${day}`;
+}
+
+/** Local day bucket for a transaction; unparseable timestamps use the stored date label. */
 export function transactionDayKey(tx: Transaction): string {
   const ts = Date.parse(tx.timestamp);
-  if (Number.isNaN(ts)) return tx.date;
+  if (Number.isNaN(ts)) return normalizeStoredDate(tx.date);
   return localDayKey(new Date(ts));
 }
 
@@ -128,7 +137,7 @@ export function dayHeading(dayKey: string, now: number): string {
   });
 }
 
-export type ActivityKind = 'roundup' | 'deposit' | 'gold' | 'fund';
+export type ActivityKind = 'roundup' | 'deposit' | 'gold' | 'fund' | 'both';
 
 export interface Activity {
   id: string;
@@ -141,10 +150,14 @@ export interface Activity {
   /** Local `YYYY-MM-DD` bucket for the Riwayat day headings. */
   dayKey: string;
   kind: ActivityKind;
+  /** Liquidation detail label shown next to the time (e.g. "Emas"). */
+  detail?: string;
   /** Original purchase amount, before the round-up. */
   originalAmount: number;
   /** Amount actually paid after the round-up. */
   totalAmount: number;
+  /** Source transaction used to open the receipt detail sheet. */
+  transaction?: Transaction;
 }
 
 /** Direct deposits are stored with their full amount as the round-up. */
@@ -152,19 +165,63 @@ export const MANUAL_DEPOSIT_NAME = 'Setor Manual';
 
 /** Map persisted transactions into the activity rows shown by the new UI. */
 export function activitiesFromHistory(history: Transaction[]): Activity[] {
-  return history.map(tx => ({
-    id: tx.id,
-    title: tx.merchantName,
-    amount: tx.savingsAmount,
-    time: transactionClock(tx),
-    dayKey: transactionDayKey(tx),
-    kind:
-      tx.merchantName === MANUAL_DEPOSIT_NAME || tx.savingsAmount === tx.originalAmount
-        ? ('deposit' as const)
-        : ('roundup' as const),
-    originalAmount: tx.originalAmount,
-    totalAmount: tx.roundedAmount,
-  }));
+  return history.map(tx => {
+    const isLiquidation = tx.direction === 'liquidation';
+    const liquidationKind: ActivityKind =
+      tx.asset === 'fund' ? 'fund' : tx.asset === 'both' ? 'both' : 'gold';
+    const detail =
+      tx.asset === 'fund'
+        ? 'Reksadana'
+        : tx.asset === 'both'
+          ? 'Kedua aset'
+          : tx.asset === 'gold'
+            ? 'Emas'
+            : undefined;
+    const kind: ActivityKind = isLiquidation
+      ? liquidationKind
+      : tx.merchantName === MANUAL_DEPOSIT_NAME
+        ? 'deposit'
+        : 'roundup';
+    return {
+      id: tx.id,
+      title: tx.merchantName,
+      amount: tx.savingsAmount,
+      time: transactionClock(tx),
+      dayKey: transactionDayKey(tx),
+      kind,
+      ...(detail ? { detail } : {}),
+      originalAmount: tx.originalAmount,
+      totalAmount: tx.roundedAmount,
+      transaction: tx,
+    };
+  });
+}
+
+/** Full local date + time label for receipts, e.g. "28 Des 2026 · 10:00 WIB". */
+export function transactionDateTime(tx: Transaction): string {
+  const ts = Date.parse(tx.timestamp);
+  if (Number.isNaN(ts)) {
+    return tx.date ? `${tx.date} · WIB` : 'Waktu tidak tercatat';
+  }
+  const d = new Date(ts);
+  const day = d.toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${day} · ${hh}:${mm} WIB`;
+}
+
+/** Transaction type label shown on receipts and CSV rows. */
+export function transactionTypeLabel(tx: Transaction): string {
+  if (tx.direction === 'liquidation') {
+    if (tx.asset === 'fund') return 'Pencairan Reksadana';
+    if (tx.asset === 'both') return 'Pencairan Keduanya';
+    return 'Pencairan Emas Digital';
+  }
+  return tx.merchantName === MANUAL_DEPOSIT_NAME ? 'Setor Manual' : 'QRIS Round-Up';
 }
 
 export interface ActivityDay {

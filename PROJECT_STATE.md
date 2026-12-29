@@ -12,6 +12,168 @@
 
 ## ✅ Completed Features
 
+### Bank-grade e-wallet extension (2026-12-29)
+- [x] **Model, migration & helpers:** `types/index.ts` gained optional
+      `referenceId`, liquidation payout metadata, `payoutDestinations`, and
+      `pinConfig`. `lib/state.ts` is the single source for `INITIAL_STATE`,
+      `normalizeState` (legacy pocket/`totalXp` migration, safe sanitization),
+      `sanitizeHistory`/`sanitizeQuests`/`normalizeGoal`, and atomic
+      `validateImportedState`. `utils/pin.ts` (SHA-256 + FNV fallback with
+      `algo` marker + disclaimer), `utils/clipboard.ts` (honest copy +
+      `safeStorageSet`), `utils/backup.ts` (JSON export/import + BOM CSV with
+      quote doubling and formula-prefix neutralization), and
+      `utils/aseta.ts` helpers (`referenceIdForTransaction` deterministic WIB
+      `AST-YYYYMMDD-…`, account sanitize/mask, `computeLiquidationSplit`).
+      All `localStorage.setItem` calls are guarded.
+- [x] **Receipt detail sheet:** new `components/aseta/receipt-sheet.tsx` opened
+      from Beranda/Riwayat rows and after QRIS/liquidation success; factual
+      status/amount/reference/WIB time/type/merchant/destination/asset split/XP/
+      admin `Rp0`/simulation note; copy reference or summary with failure
+      state; safe fallbacks for legacy rows.
+- [x] **Liquidation review flow:** `components/aseta/liquidate-sheet.tsx`
+      replaces the old modal with Step 1 detail (source radios, amount draft,
+      clamped split, saved/manual destination + optional save), Step 2 review
+      (split, destination, admin `Rp0`, total, `Mode Simulasi`, XP warning,
+      `Konfirmasi Pencairan`), optional Step 3 PIN (`pin-pad.tsx` keypad +
+      keyboard, ref lock, shake), and success step (`Berhasil dicairkan`, ref,
+      `Lihat Resi`, `Salin Ringkasan`, `Selesai`). `executeLiquidation`
+      re-validates latest pockets under lock and preserves `totalXp`; Locked
+      Goal unlock also requires PIN when enabled.
+- [x] **Settings & backup:** `components/aseta/settings-view.tsx` hosted via
+      TopNav `Pengaturan` (44×44, Back returns; tab bar hidden on Scan and
+      Pengaturan). Sections: live daily cap editor, PIN create/change/disable
+      with old-PIN verification + disclaimer, saved destinations
+      (add/validate/dedupe/mask/delete), JSON/CSV export, atomic JSON import
+      (input reset + inline errors + cap draft sync), About/Simulasi, and
+      Reset Data moved here with 2-step confirm.
+- [x] **QRIS Undo & sheets:** Scan shows the newest QRIS card with `Lihat Resi`
+      and one-shot `Batalkan QRIS Terakhir` (valid only for newest QRIS with
+      covered pocket deltas; restores pockets, balance, `totalXp`, wallet,
+      `todaySavings` WIB-aware floored at 0, growth deduped; auto-disables after
+      undo or newer action). New shared `bottom-sheet.tsx` (handle swipe-down
+      >80px only on handle, `touch-action: none`, backdrop, scroll lock) and
+      hardened `use-modal-a11y.ts` (ref-counted scroll/focus, safe restore).
+- [x] **Verification:** `npm run check` 0 errors / 0 warnings; Vitest
+      **161 pass, 0 fail, 2 todo (163 tests, 7 files)**; Playwright
+      **14 pass, 1 skipped fixme** (new `features.spec.ts` 5 + `mobile-audit.spec.ts`
+      1); `utils/aseta.ts` coverage **100% statements/branches/functions/lines**;
+      320×720 overflow audit clean for Scan, Pengaturan, receipt, liquidation
+      step 1/2, PIN; 7 screenshots in `tmp/ui-audit/` at 390×844; zero
+      console/page errors.
+
+### Bug-audit remediation — Batches 1–4 (2026-12-29)
+- [x] **Batch 1 — state/domain hardening:** `SavingsState` now stores dual
+      pockets (`goldBalance`, `mutualFundBalance`), cumulative `totalXp`, and
+      liquidation asset detail; `splitGoldFund()` splits real savings 60/40
+      while conserving every Rupiah (`mutualFund = total - gold`). Legacy
+      single-balance localStorage migrates safely with `totalXp = balance` and
+      Rp1-safe pockets; corrupt history/quests/goal data is sanitized; ids use
+      `crypto.randomUUID()` with fallback; `goalProgress` is finite-safe; QRIS
+      sub-rupiah amounts (`"0.40"`) are rejected; dead `stageForLevel` branch
+      removed.
+- [x] **Batch 2 — atomic actions:** QRIS pay, manual deposit, mission claim,
+      liquidation, and mascot tap use a synchronous `useRef` in-flight lock plus
+      latest-state validation (`stateRef`/`applyState`/`tryLock`). Side effects
+      (toast, confetti, SFX, level-up) fire once only after a validated commit;
+      mission claims add only `totalXp` (no balance/pocket change).
+- [x] **Batch 3 — UX & accessibility:** new `deposit-modal.tsx` free-nominal
+      Setor Manual form (string draft, digits-only sanitization, Enter submit,
+      error reset, validation); three-mode liquidation modal (`Emas Digital` /
+      `Reksadana` / `Keduanya`, Rp0 options disabled); goal draft string with
+      submit-only validation and delete empty state (later revised to start
+      from `goal: null` with a manual create form); daily-cap draft no snap-back;
+      44×44 Back button in sub-screens with internal history/`popstate` sync;
+      `use-modal-a11y.ts` Escape/focus trap/focus restore; camera cleanup on
+      cancelled/pending `getUserMedia`.
+- [x] **Batch 4 — honest landing surfaces:** landing simulator uses canonical
+      1 Rp = 1 XP (`XP_PER_RUPIAH = 1`) and updated copy; landing hero badge
+      derives `Lv 3 · Telur Aseta` from `mascotInfoForLevel(3)`; removed the
+      hard-coded `+4,2% p.a.` hero badge from `hero-balance.tsx`.
+- [x] **Reviewer & UI audit follow-up:** fixed camera catch reachability,
+      portfolio card now reads real `goldBalance`/`mutualFundBalance` and wraps
+      its `sr-only` table to prevent mobile overflow, liquidation validates
+      raw string drafts (`1e5`/decimals rejected) with Enter/error/disabled
+      states and restores focus to `Cairkan Dana`, daily reset uses `todayKey`,
+      fresh-day actions reset stale `todaySavings`,
+      invalid claims are silent, claims play level-up sound, browser
+      `popstate` syncs tabs, shared `utils/amount.ts` sanitizer handles
+      decimals/scientific/grouping, liquidation rows show neutral `−Rp`, and
+      touched landing files/copy follow the English-comment rule. Added
+      regression tests for these cases.
+- [x] **Goal revision — manual target from empty state:** fresh state and
+      Reset Data now use `goal: null` (no default/dummy/Contoh seed). Valid
+      legacy stored goals stay readable; corrupt goal data falls back to `null`.
+      The empty state exposes **Buat Target Tabungan** with empty Name/Target
+      fields (placeholders only), digits-only target draft with no snap-back,
+      submit-only validation (name non-empty after trim, target `> 0`) with
+      inline errors clearing on typing, and preserves edit, lock/unlock, delete
+      back to `null`, plus an always-active **Cairkan Dana** button when
+      `goal === null`.
+- [x] **Tests & docs:** all `tests/` `BUG`/`FEATURE` proofs now pass; added
+      goal lifecycle/empty-state/migration tests for Vitest and Playwright,
+      plus `splitGoldFund`/finite `goalProgress`/sanitizer unit tests. Final
+      verification:
+      Vitest **123 tests — 121 pass, 0 fail, 2 todo** (known streak G1);
+      Playwright **9 tests — 8 pass, 1 skipped** (`test.fixme`, G1);
+      `npm run check` 0 errors / 0 warnings. `utils/aseta.ts` coverage: 100%
+      statements/branches/functions/lines. See `tests/BUGS.md` and
+      `tests/RULES.md`.
+
+### Full UI overhaul — e-wallet / bank shell (2026-12-29)
+- [x] **Design system & tokens:** root `DESIGN.md` defines the mature
+      green-gold system (flat surfaces, hairline dividers, no card-in-card, no
+      UI emoji, short financial microcopy, mobile bottom-sheet pattern).
+      `app/globals.css` exposes semantic tokens: `--bg-canvas #F4F5F3`,
+      `--bg-surface #FFFFFF`, `--bg-subtle #EEF1EE`, `--border-hairline`,
+      `--text-primary/secondary/muted`, `--brand-primary #0F5C46` (+ soft /
+      pressed), `--accent-gold #9A6B0E` / `#C9931E` (+ soft), `--danger`,
+      `--bg-viewfinder #0D1110`; Geist is the active sans and all numeric
+      surfaces use `tabular-nums`. No raw hex remains in components.
+- [x] **App shell:** dashboard lives in a centred `max-w-[430px]` app frame
+      with hairline side borders on desktop and full-bleed mobile. Flat 56px
+      TopNav with a 44px Back button on subviews (plus secondary desktop nav),
+      solid BottomTabBar with safe-area padding and a restrained brand Scan
+      button. Focus/keyboard/SR flows and `popstate` back sync are intact.
+- [x] **Beranda:** flat solid-brand Hero Balance (`Total Aset`, eye toggle,
+      Emas Digital / Reksadana pocket row), 4 flat Quick Actions, single-strip
+      Mascot Summary, calm Recharts growth card with honest empty state and
+      `sr-only` table, LockedGoal empty/create/edit/active states with hairline
+      inputs and bottom-sheet confirmations, divide-y RecentActivity rows with
+      neutral liquidation amounts and asset labels.
+- [x] **Scan & Riwayat:** `#0D1110` viewfinder with thin corners and `Mode
+      Simulasi QRIS` pill, graceful camera-denied fallback, QRIS Round-Up
+      payment panel with key-value summary and flat preset rows; Riwayat flat
+      two-column recap, subtle search field, one-row scrollable filter chips
+      and day-grouped mutation rows.
+- [x] **Evolusi & modals:** calm flat gold-soft mascot stage (no glow), XP
+      target block, divide-y daily missions with compact 44px claim buttons,
+      level slider. Setor Manual, Cairkan Aset, Reset Data and goal
+      unlock/delete/withdraw confirmations now use the mobile bottom-sheet
+      pattern (handle, `bg-black/45` backdrop, safe-area padding, 44px close,
+      focus trap / Escape / focus restore preserved; goal confirm buttons stay
+      inside `#kantong` for E2E scoping).
+- [x] **Landing & simulator:** flat green-gold landing without blobs, heavy
+      shadows or frothy badges; benefits/how-it-works/evolution/CTA trimmed to
+      factual copy; QRIS simulator framed as a phone app screen. Required
+      strings stay exact and unique: `1 rupiah = 1 XP untuk Aseta`, `Lv 3 ·
+      Telur Aseta` (derived from `mascotInfoForLevel(3)`), `Masuk ke
+      Dashboard`.
+- [x] **Verification:** business logic, state schema, localStorage keys,
+      locks, sanitization and camera cleanup untouched (`lib/aseta.ts` adapter
+      restored from HEAD when missing on disk with baseline fixes only:
+      dd/mm/yyyy day-key normalization and liquidation activity mapping).
+      `npm run check` 0 errors / 0 warnings; Vitest 121 pass / 2 todo;
+      Playwright 8 pass / 1 skipped fixme; 9 states checked zero horizontal
+      overflow at 320×720; screenshots at 390×844 saved in `tmp/ui-audit/`
+      (untracked, not committed).
+- [x] **Post-audit remediation:** addressed reviewer and mobile UI audit
+      findings — `gold-700` darkened to `#8A5D0A` (AA on `bg-gold-50`),
+      full-opacity placeholders and focus rings, 44px QRIS manual input,
+      restored Evolusi tap bubble / `+50 XP` particle / bounce, flat
+      non-nested empty states, conditional snapshot badge, `viewportFit:
+      cover` + safe-area padding, `MotionConfig reducedMotion="user"`, and
+      synced architecture/coding-standard docs.
+
 ### OpenCode V2 modular tooling & quality gates (2026-12-14)
 - [x] Global `~/.config/opencode/opencode.json` registers
       `@tarquinen/opencode-dcp@latest`, `open-plan-annotator@latest` and

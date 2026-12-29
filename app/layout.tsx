@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -18,13 +18,22 @@ export const metadata: Metadata = {
     "ASETA: aplikasi auto round-up investment berbasis gamified. Setiap kembalian receh QRIS diputar otomatis ke Emas Digital & Reksadana, sementara maskot Aseta berevolusi dari telur hingga naga.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#0f5c46",
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className={`${geistSans.className} min-h-full flex flex-col bg-canvas text-ink`}>
+        {children}
+      </body>
     </html>
   );
 }

@@ -15,10 +15,13 @@ const FILTERS: { id: Range; label: string }[] = [
   { id: 30, label: '30 Hari' },
 ];
 
-type Props = { history: Transaction[] };
+type Props = {
+  history: Transaction[];
+  onSelectTransaction?: (tx: Transaction) => void;
+};
 
 /** Full mutation log — search, range filter and the complete transaction list. */
-export function HistoryView({ history }: Props) {
+export function HistoryView({ history, onSelectTransaction }: Props) {
   const [query, setQuery] = useState('');
   const [range, setRange] = useState<Range>(0);
   // "Now" is filled by an effect so render stays pure and hydration-safe.
@@ -29,10 +32,15 @@ export function HistoryView({ history }: Props) {
     return () => clearTimeout(timer);
   }, []);
 
-  const totalSaved = history.reduce((sum, tx) => sum + tx.savingsAmount, 0);
+  const totalSaved = history.reduce((sum, tx) => {
+    if (tx.direction === 'liquidation') return sum;
+    return sum + (Number.isFinite(tx.savingsAmount) ? tx.savingsAmount : 0);
+  }, 0);
   const needle = query.trim().toLowerCase();
   const filtered = history.filter(tx => {
-    const matches = needle === '' || tx.merchantName.toLowerCase().includes(needle);
+    if (!tx || typeof tx !== 'object') return false;
+    const merchant = typeof tx.merchantName === 'string' ? tx.merchantName : '';
+    const matches = needle === '' || merchant.toLowerCase().includes(needle);
     if (!matches) return false;
     if (range === 0 || nowTs === 0) return true;
     const ts = Date.parse(tx.timestamp);
@@ -41,16 +49,16 @@ export function HistoryView({ history }: Props) {
   const items = activitiesFromHistory(filtered);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-line bg-white p-4">
-          <p className="text-xs font-semibold text-muted">Jumlah Transaksi</p>
-          <p className="mt-1 text-2xl font-black tabular-nums text-forest">{history.length}</p>
+    <div className="flex w-full min-w-0 flex-col gap-3">
+      <div className="grid grid-cols-2 rounded-2xl border border-hairline bg-surface">
+        <div className="min-w-0 border-r border-hairline p-4">
+          <p className="text-[11px] font-medium text-ink-muted">Jumlah Transaksi</p>
+          <p className="mt-1 text-xl font-semibold text-ink tabular-nums">{history.length}</p>
         </div>
-        <div className="min-w-0 rounded-2xl border border-gold-200 bg-gold-50 p-4">
-          <p className="text-xs font-semibold text-gold-700">Total Tabungan Terkumpul</p>
+        <div className="min-w-0 p-4">
+          <p className="text-[11px] font-medium text-ink-muted">Total Tabungan Terkumpul</p>
           <p
-            className="mt-1 block min-w-0 truncate text-lg font-black tabular-nums text-forest sm:text-2xl"
+            className="mt-1 block min-w-0 truncate text-lg font-semibold text-ink tabular-nums"
             title={`Rp${formatRupiah(totalSaved)}`}
           >
             Rp{formatRupiah(totalSaved)}
@@ -58,39 +66,55 @@ export function HistoryView({ history }: Props) {
         </div>
       </div>
 
-      <section aria-labelledby="history-filter-title" className="rounded-3xl border border-line bg-white p-5">
-        <h2 id="history-filter-title" className="text-sm font-semibold text-muted">Riwayat Mutasi</h2>
-        <label htmlFor="history-search" className="sr-only">Cari merchant</label>
-        <div className="relative mt-3">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+      <section aria-labelledby="history-filter-title" className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="history-filter-title" className="text-sm font-semibold text-ink-soft">
+            Riwayat Mutasi
+          </h2>
+          <span className="text-[11px] font-medium text-ink-muted tabular-nums">
+            {items.length} hasil
+          </span>
+        </div>
+
+        <div className="relative">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+            strokeWidth={1.75}
+            aria-hidden
+          />
+          <label htmlFor="history-search" className="sr-only">
+            Cari merchant
+          </label>
           <input
             id="history-search"
             type="search"
             placeholder="Cari nama merchant..."
             value={query}
-            onChange={e => setQuery(e.target.value)}
-            className="input-focus min-h-11 w-full rounded-xl border border-line bg-white pl-9 pr-3 py-2 text-sm text-forest"
+            onChange={event => setQuery(event.target.value)}
+            className="min-h-11 w-full rounded-xl bg-subtle pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           />
         </div>
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter rentang waktu">
+
+        <div
+          className="scrollbar-hide flex w-full min-w-0 gap-2 overflow-x-auto"
+          role="group"
+          aria-label="Filter rentang waktu"
+        >
           {FILTERS.map(filter => (
             <button
               key={filter.id}
               type="button"
               aria-pressed={range === filter.id}
               onClick={() => setRange(filter.id)}
-              className={`min-h-11 rounded-full px-4 text-xs font-bold transition-colors sm:min-h-0 ${
+              className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                 range === filter.id
-                  ? 'bg-brand text-white'
-                  : 'border border-line bg-ivory text-muted hover:text-brand'
+                  ? 'bg-brand font-semibold text-white'
+                  : 'bg-subtle text-ink-soft hover:text-ink'
               }`}
             >
               {filter.label}
             </button>
           ))}
-          <span className="ml-auto self-center text-xs text-muted tabular-nums">
-            {items.length} hasil
-          </span>
         </div>
       </section>
 
@@ -100,6 +124,7 @@ export function HistoryView({ history }: Props) {
         id="riwayat-list"
         title="Semua Transaksi"
         now={nowTs}
+        onSelect={onSelectTransaction}
       />
     </div>
   );

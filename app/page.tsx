@@ -1,78 +1,78 @@
 import Link from 'next/link';
 import Image from 'next/image';
-import { Coins, Lock, QrCode, Rocket, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
-import { EVOLUTION_STAGES } from '@/utils/aseta';
+import { ArrowRight, Coins, Lock, QrCode, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react';
+import { EVOLUTION_STAGES, mascotInfoForLevel } from '@/utils/aseta';
 import QrisRoundUpSimulator from '@/components/QrisRoundUpSimulator';
 import { AsetaLogo } from '@/components/aseta/aseta-logo';
 
-/** Three short reasons to use ASETA — the fintech v2 benefit strip. */
-const KEUNGGULAN = [
+const HERO_MASCOT = mascotInfoForLevel(3);
+
+/** Three short reasons to use ASETA. */
+const BENEFITS = [
   {
     Icon: Coins,
     title: 'Receh jadi aset',
-    body: 'Pembulatan QRIS ke Rp5.000 terdekat otomatis kamu tabung.',
+    body: 'Pembulatan QRIS ke Rp5.000 terdekat otomatis ditabung.',
   },
   {
     Icon: TrendingUp,
-    title: 'Auto-invest 60/40',
-    body: 'Emas Digital dan Reksadana Pasar Uang bekerja tanpa perlu ribet.',
+    title: 'Alokasi 60/40',
+    body: 'Masuk ke Emas Digital dan Reksadana Pasar Uang.',
   },
   {
     Icon: Sparkles,
     title: 'Naga ikut tumbuh',
-    body: 'Setiap rupiah jadi XP untuk menetas dan berevolusi sampai Lv 10.',
+    body: 'Setiap rupiah menjadi XP hingga level 10.',
   },
 ] as const;
 
-/** Alur kerja ASETA — dipakai pada bagian "Cara kerja". */
-const LANGKAH = [
+/** How ASETA works — rendered in the "Cara kerja" section. */
+const STEPS = [
   {
     Icon: QrCode,
     step: '01',
     title: 'Bayar pakai QRIS',
-    description: 'Belanja apa pun seperti biasa — cukup pindai kode QRIS untuk membayar.',
+    description: 'Pindai kode QRIS dan bayar seperti biasa.',
   },
   {
     Icon: TrendingUp,
     step: '02',
     title: 'Pembulatan otomatis',
-    description:
-      'Sisa pembayaran dibulatkan ke Rp5.000 terdekat, lalu diputar ke Emas Digital & Reksadana.',
+    description: 'Sisa pembayaran ke Rp5.000 terdekat masuk portofolio 60/40.',
   },
   {
     Icon: Sparkles,
     step: '03',
-    title: 'Naga Aseta berevolusi',
-    description:
-      'Setiap kembalian memberi XP. Kumpulkan terus sampai Aseta menetas jadi naga dewasa.',
+    title: 'Aseta berevolusi',
+    description: 'Setiap rupiah menambah XP untuk menaikkan level Aseta.',
   },
 ] as const;
 
 /** Per-stage one-liners for the evolution strip (keyed by stage name). */
-const EVOLUSI_BLURB: Record<string, string> = {
-  'Telur Aseta': 'Masih malu-malu. Sesekali goyang kalau diketuk.',
-  'Aseta Muda': 'Menetas! Koin-koin receh mulai menumpuk di sekitarnya.',
-  'Aseta Dewasa': 'Naga dewasa — aura emas mulai menyala.',
-  'Aseta Legenda': 'Level maksimal. Portofolio 60/40-mu sudah jadi kebiasaan.',
+const EVOLUTION_BLURB: Record<string, string> = {
+  'Telur Aseta': 'Mulai mengumpulkan receh pertama.',
+  'Aseta Muda': 'Menetas setelah tabungan bertambah.',
+  'Aseta Dewasa': 'Terbiasa menabung otomatis tiap hari.',
+  'Aseta Legenda': 'Level maksimal dengan portofolio 60/40.',
 };
 
 /**
- * Landing page ASETA — alabaster clean canvas, Deep Emerald hero and Warm Gold
- * accents, with the dragon mascot, a live simulator and a clear dashboard CTA.
+ * Landing page ASETA — flat green-gold surfaces sharing the dashboard design
+ * tokens, a compact product story, and an interactive QRIS simulator.
  */
 export default function LandingPage() {
   return (
-    <div className="min-h-screen overflow-x-clip bg-ivory text-forest">
-      {/* Bilah atas */}
-      <header className="sticky top-0 z-50 border-b border-line/60 bg-ivory/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5" aria-label="ASETA beranda">
-            <AsetaLogo className="size-9" />
-            <span className="text-lg font-extrabold tracking-tight text-forest">ASETA</span>
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink antialiased">
+      {/* Top bar */}
+      <header className="sticky top-0 z-30 border-b border-hairline bg-surface pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <Link href="/" className="flex min-h-11 items-center gap-2" aria-label="ASETA beranda">
+            <AsetaLogo className="size-8" />
+            <span className="text-base font-semibold tracking-tight text-ink">ASETA</span>
           </Link>
           <Link
             href="/dashboard"
-            className="flex min-h-11 items-center rounded-full border border-gold-200 bg-gold-50 px-4 text-xs font-bold text-gold-700 transition-colors hover:bg-gold-100 sm:text-sm"
+            className="flex min-h-11 items-center rounded-xl bg-brand px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:text-sm"
           >
             Masuk Dashboard
           </Link>
@@ -80,182 +80,184 @@ export default function LandingPage() {
       </header>
 
       <main>
-        {/* Hero — Deep Emerald gradient + Warm Gold */}
-        <section className="mx-auto w-full max-w-6xl px-4 pb-12 pt-6 sm:px-6 lg:pt-10">
-          <div className="relative overflow-hidden rounded-3xl bg-linear-to-br from-brand-dark via-brand to-brand px-6 py-10 text-white shadow-sm sm:px-10 sm:py-14 lg:px-14">
-            <div aria-hidden className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-gold/15 blur-3xl" />
-            <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 size-72 rounded-full bg-sage/15 blur-3xl" />
-            <div className="relative grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
-              <div className="text-center lg:text-left">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/20 px-3.5 py-1.5 text-xs font-bold text-gold-100 ring-1 ring-gold/40">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Auto Round-Up Investment
-                </span>
-                <h1 className="mt-4 text-4xl font-black leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-                  Ubah Kembalian Belanja Jadi{' '}
-                  <span className="text-gold">Naga Aset Digital</span>
-                </h1>
-                <p className="mx-auto mt-4 max-w-xl text-base leading-relaxed text-white/85 sm:text-lg lg:mx-0">
-                  Nabung otomatis lewat pembulatan QRIS sambil merawat naga Aseta sampai berevolusi.
-                </p>
+        {/* Hero */}
+        <section className="mx-auto w-full max-w-5xl px-4 pb-10 pt-8 sm:px-6 sm:pt-12">
+          <div className="grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-12">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-medium text-brand">
+                <ShieldCheck className="size-3.5" strokeWidth={1.75} aria-hidden />
+                Auto Round-Up Investment
+              </span>
+              <h1 className="mt-4 text-[32px] font-semibold leading-[1.12] tracking-tight text-ink sm:text-4xl lg:text-[44px]">
+                Ubah kembalian belanja jadi{' '}
+                <span className="text-brand">naga aset digital.</span>
+              </h1>
+              <p className="mt-4 max-w-md text-sm leading-relaxed text-ink-soft sm:text-base">
+                Tabung otomatis lewat pembulatan QRIS, terbagi ke Emas Digital dan Reksadana
+                Pasar Uang. Aseta tumbuh seiring XP-mu.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-2">
                 <Link
                   href="/dashboard"
-                  className="group mt-7 inline-flex min-h-11 items-center gap-2 rounded-full bg-gold px-6 py-3.5 text-sm font-black text-forest shadow-sm transition-all duration-200 active:scale-95 hover:bg-gold-200 sm:text-base"
+                  className="inline-flex h-12 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
                   Masuk ke Dashboard
-                  <Rocket className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden />
+                  <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
                 </Link>
+                <a
+                  href="#simulasi"
+                  className="inline-flex h-12 items-center rounded-xl border border-hairline bg-surface px-5 text-sm font-medium text-ink-soft transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                >
+                  Coba simulator
+                </a>
               </div>
+            </div>
 
-              {/* Panggung naga — gif asli, bukan placeholder */}
-              <div className="relative mx-auto flex h-64 w-full max-w-md items-center justify-center sm:h-80">
-                <div aria-hidden className="absolute inset-6 rounded-full bg-linear-to-br from-white/25 to-gold/20 blur-2xl" />
-                <div aria-hidden className="absolute inset-12 rounded-full ring-1 ring-gold/30" />
+            <div className="mx-auto flex w-full max-w-sm flex-col items-center rounded-2xl border border-hairline bg-surface p-6">
+              <div className="flex size-56 items-center justify-center rounded-xl bg-gold-50 sm:size-64">
                 <Image
                   src="/mascot3.gif"
                   alt="Naga Aseta, maskot aplikasi"
-                  width={280}
-                  height={280}
+                  width={224}
+                  height={224}
                   unoptimized
                   priority
-                  className="relative h-60 w-60 rounded-full object-contain drop-shadow-2xl sm:h-72 sm:w-72"
+                  className="size-48 object-contain sm:size-56"
                 />
-                <span className="absolute bottom-2 right-4 rounded-full bg-gold px-3 py-1 text-[11px] font-black text-forest ring-1 ring-gold-200">
-                  Lv 3 · Aseta Muda
+              </div>
+              <div className="mt-4 flex w-full items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold text-ink">Aseta</p>
+                  <p className="text-[11px] text-ink-muted">Maskot penjelajah asetmu</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-gold-50 px-2.5 py-1 text-[11px] font-medium text-gold-700 tabular-nums">
+                  Lv 3 · {HERO_MASCOT.name}
                 </span>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 3 kartu keunggulan */}
-        <section className="mx-auto w-full max-w-6xl px-4 pb-12 sm:px-6">
-          <div className="grid gap-4 sm:grid-cols-3">
-            {KEUNGGULAN.map(({ Icon, title, body }) => (
-              <div
-                key={title}
-                className="rounded-3xl border border-line bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-6"
-              >
-                <span className="flex size-11 items-center justify-center rounded-2xl bg-gold-50 text-gold-700 ring-1 ring-gold-100">
-                  <Icon className="h-5 w-5" aria-hidden />
+        {/* Benefits */}
+        <section className="border-y border-hairline bg-surface">
+          <div className="mx-auto grid w-full max-w-5xl divide-y divide-hairline px-0 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            {BENEFITS.map(({ Icon, title, body }) => (
+              <div key={title} className="flex items-start gap-3 px-4 py-4 sm:px-6 sm:py-5">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                  <Icon className="size-4" strokeWidth={1.75} aria-hidden />
                 </span>
-                <h2 className="mt-4 text-base font-black text-forest sm:text-lg">{title}</h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted">{body}</p>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-ink">{title}</h2>
+                  <p className="mt-0.5 text-xs leading-relaxed text-ink-soft">{body}</p>
+                </div>
               </div>
             ))}
           </div>
         </section>
 
-        {/* Simulator interaktif */}
-        <section className="mx-auto w-full max-w-6xl px-4 pb-14 sm:px-6">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-black uppercase tracking-widest text-brand">
-              Simulasi Interaktif
-            </p>
-            <h2 className="mt-2 text-2xl font-black text-forest sm:text-3xl">
-              Coba hitung round-up-mu sendiri
+        {/* Interactive simulator */}
+        <section id="simulasi" className="mx-auto w-full max-w-5xl scroll-mt-16 px-4 py-10 sm:px-6 sm:py-12">
+          <div className="mx-auto max-w-md text-center">
+            <p className="text-[11px] font-semibold text-brand">Simulasi</p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+              Coba hitung round-up-mu
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">
-              Geser nominal belanja dan lihat berapa yang otomatis kamu tabung beserta XP untuk
-              Aseta.
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              Ubah nominal belanja untuk melihat tabungan dan XP yang didapat Aseta.
             </p>
           </div>
-          <div className="mx-auto mt-8 max-w-3xl">
+          <div className="mt-6">
             <QrisRoundUpSimulator />
           </div>
         </section>
 
-        {/* Cara kerja */}
-        <section className="border-y border-line bg-white/60">
-          <div className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6">
-            <div className="max-w-2xl">
-              <p className="text-xs font-black uppercase tracking-widest text-brand">Cara kerja</p>
-              <h2 className="mt-2 text-2xl font-black text-forest sm:text-3xl">
-                Tiga langkah, tanpa drama
+        {/* How it works */}
+        <section className="border-y border-hairline bg-surface">
+          <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
+            <div className="max-w-md">
+              <p className="text-[11px] font-semibold text-brand">Cara kerja</p>
+              <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+                Tiga langkah sederhana
               </h2>
             </div>
-            <div className="mt-8 grid gap-4 sm:grid-cols-3">
-              {LANGKAH.map(({ Icon, step, title, description }) => (
-                <div
-                  key={step}
-                  className="rounded-3xl border border-line bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-6"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="grid h-11 w-11 place-items-center rounded-2xl bg-brand/10 text-brand">
-                      <Icon className="h-5 w-5" aria-hidden />
-                    </span>
-                    <span className="text-3xl font-black text-forest/15">{step}</span>
+            <div className="mt-6 grid gap-5 sm:grid-cols-3 sm:gap-8">
+              {STEPS.map(({ Icon, step, title, description }) => (
+                <div key={step} className="min-w-0">
+                  <div className="flex items-center gap-2 text-ink-muted">
+                    <Icon className="size-4 text-brand" strokeWidth={1.75} aria-hidden />
+                    <span className="text-[11px] font-medium tabular-nums">{step}</span>
                   </div>
-                  <h3 className="mt-4 text-base font-black text-forest sm:text-lg">{title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted">{description}</p>
+                  <h3 className="mt-2 text-sm font-semibold text-ink">{title}</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-soft">{description}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Strip evolusi */}
-        <section className="mx-auto w-full max-w-6xl px-4 py-14 sm:px-6">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-black uppercase tracking-widest text-brand">
-              Perjalanan evolusi
-            </p>
-            <h2 className="mt-2 text-2xl font-black text-forest sm:text-3xl">
-              Semakin rajin nabung, semakin besar nagamu
+        {/* Evolution strip */}
+        <section className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 sm:py-12">
+          <div className="mx-auto max-w-md text-center">
+            <p className="text-[11px] font-semibold text-brand">Perjalanan evolusi</p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+              Semakin rutin, semakin kuat
             </h2>
           </div>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {EVOLUTION_STAGES.map(({ fromLevel, toLevel, name, gif }) => (
               <div
                 key={name}
-                className="flex flex-col items-center rounded-3xl border border-line bg-white p-5 text-center shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md"
+                className="flex min-w-0 flex-col items-center rounded-2xl border border-hairline bg-surface p-4 text-center"
               >
-                <span className="inline-flex items-center rounded-full bg-gold-50 px-3 py-1 text-[11px] font-bold text-gold-700 ring-1 ring-gold-200">
-                  {fromLevel === toLevel ? `Lv ${fromLevel}` : `Lv ${fromLevel} – ${toLevel}`}
+                <span className="inline-flex items-center rounded-full bg-gold-50 px-2.5 py-1 text-[11px] font-medium text-gold-700 tabular-nums">
+                  {fromLevel === toLevel ? `Lv ${fromLevel}` : `Lv ${fromLevel}–${toLevel}`}
                 </span>
                 <Image
                   src={gif}
                   alt={`Maskot tahap ${name}`}
-                  width={96}
-                  height={96}
-                  className="mt-3 h-24 w-24 object-contain"
+                  width={88}
+                  height={88}
+                  className="mt-2 size-20 object-contain sm:size-24"
                   unoptimized
                 />
-                <h3 className="mt-3 text-base font-black text-forest">{name}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted">{EVOLUSI_BLURB[name]}</p>
+                <h3 className="mt-2 text-sm font-semibold text-ink">{name}</h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-soft">
+                  {EVOLUTION_BLURB[name]}
+                </p>
               </div>
             ))}
           </div>
         </section>
 
-        {/* CTA akhir */}
-        <section className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
-          <div className="flex flex-col items-center justify-between gap-5 rounded-3xl border border-gold-200 bg-gold-50 px-6 py-8 sm:flex-row sm:px-10">
-            <div>
-              <h2 className="text-xl font-black text-forest sm:text-2xl">
-                Siap memutar recehmu jadi aset?
+        {/* Final CTA */}
+        <section className="mx-auto w-full max-w-5xl px-4 pb-12 sm:px-6">
+          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-hairline bg-brand-soft px-5 py-6 sm:flex-row sm:items-center sm:px-6">
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
+                Siap menabung receh?
               </h2>
-              <p className="mt-1 text-sm text-muted">
-                Coba simulasi penuhnya — gratis, tanpa uang sungguhan.
+              <p className="mt-1 text-sm text-ink-soft">
+                Coba prototipe simulasi lengkapnya di dashboard.
               </p>
             </div>
             <Link
               href="/dashboard"
-              className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-brand px-6 py-3 text-sm font-black text-white transition-colors hover:bg-brand-dark"
+              className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
-              Buka Dashboard <Rocket className="size-4" aria-hidden />
+              Buka Dashboard
+              <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
             </Link>
           </div>
         </section>
       </main>
 
-      {/* Kaki halaman */}
-      <footer className="border-t border-line bg-ivory">
-        <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 sm:flex-row sm:px-6">
-          <p className="text-xs text-muted">© 2026 ASETA — Naga Penjelajah Asetmu</p>
-          <p className="flex items-center gap-1.5 text-xs text-muted">
-            <Lock className="size-3" aria-hidden />
-            Investasi mengandung risiko — pantau simulasimu langsung di dashboard.
+      {/* Footer */}
+      <footer className="border-t border-hairline bg-surface">
+        <div className="mx-auto flex w-full max-w-5xl flex-col items-start justify-between gap-2 px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-6 sm:flex-row sm:items-center sm:px-6">
+          <p className="text-[11px] text-ink-muted">© 2026 ASETA — Naga Penjelajah Asetmu</p>
+          <p className="flex items-center gap-1.5 text-[11px] text-ink-muted">
+            <Lock className="size-3" strokeWidth={1.75} aria-hidden />
+            Prototipe simulasi — tanpa uang sungguhan.
           </p>
         </div>
       </footer>

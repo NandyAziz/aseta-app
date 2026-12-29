@@ -1,123 +1,154 @@
 @import "tailwindcss";
 
 /* ============================================================
-   ASETA — Palet "Playful Fintech × Virtual Pet"
-   Ivory (bg) · Sage (aksen lembut) · Emerald (aksi utama)
-   Forest Ink (teks) · Amber Gold (level/badge) · Slate (muted)
+   ASETA — mature green-gold e-wallet design system
+   See DESIGN.md for usage rules. Tokens are exposed both as
+   plain CSS variables (--bg-canvas, --brand-primary, ...) and
+   Tailwind v4 theme colours (bg-canvas, text-ink, ...).
    ============================================================ */
+
+:root {
+  --bg-canvas: #f4f5f3;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eef1ee;
+  --bg-viewfinder: #0d1110;
+  --border-hairline: #e2e6e1;
+  --border-strong: #c7cec6;
+  --text-primary: #111816;
+  --text-secondary: #515b56;
+  --text-muted: #66706b;
+  --brand-primary: #0f5c46;
+  --brand-primary-pressed: #0b4736;
+  --brand-soft: #e7f2ee;
+  --accent-gold: #9a6b0e;
+  --accent-gold-line: #c9931e;
+  --accent-gold-soft: #faf3e3;
+  --danger: #b42318;
+  --danger-soft: #fef3f2;
+  --success: #0f5c46;
+  /* Logo mark colours shared with the PWA icons (synced manually). */
+  --logo-emerald: #064e3b;
+  --logo-ivory: #fafaf7;
+  --logo-amber: #f59e0b;
+}
+
 @theme {
   --z-index-55: 55;
   --z-index-60: 60;
 
-  /* Palet "eye-friendly" sesuai skill aseta-uiux-impeccable:
-     latar mint-krem sangat lembut (anti-silau), teks slate gelap
-     (bukan hitam mutlak), aksen emerald pekat.
-     - ivory  ≈ #F8FAF8 → latar off-white lembut
-     - forest = slate-900 → judul/teks utama (sebelumnya #15251f, terlalu hijau-hitam)
-     - muted  = slate-600 → teks pendukung (sebelumnya slate-500, kontras terlalu soft)
-     - brand  = emerald-700, bukan emerald-600 → tetap kaya emerald tetapi
-       teks putih di atasnya memenuhi kontras WCAG AA (rasio ≥ 4.5:1)
-     - line   = slate-200 → border kartu yang lembut
-  */
-  --color-ivory: #f8faf8;
-  --color-sage: #a3b58a;
-  --color-brand: #047857;
-  --color-brand-dark: #065f46;
-  --color-forest: #0f172a;
-  --color-gold: #e5b454;
-  --color-muted: #475569;
-  --color-line: #e2e8f0;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  /* Gold ramp derived from --color-gold (same 41° hue) so every gold accent
-     in the UI uses one family — no more drift between amber-* and bg-gold. */
-  --color-gold-50: #faf5e9;
-  --color-gold-100: #f4e8cd;
-  --color-gold-200: #eedda9;
-  --color-gold-300: #eac886;
-  --color-gold-600: #b98a2e;
-  --color-gold-700: #92671e;
-
-  /* Error/danger accents (toast error variant). red-700 keeps white-on-it
-     and it-on-white both WCAG AA, like --color-brand does. */
-  --color-danger: #b91c1c;
-  --color-danger-soft: #fef2f2;
+  --color-canvas: #f4f5f3;
+  --color-surface: #ffffff;
+  --color-subtle: #eef1ee;
+  --color-hairline: #e2e6e1;
+  --color-hairline-strong: #c7cec6;
+  --color-ink: #111816;
+  --color-ink-soft: #515b56;
+  --color-ink-muted: #66706b;
+  --color-brand: #0f5c46;
+  --color-brand-dark: #0b4736;
+  --color-brand-soft: #e7f2ee;
+  --color-gold: #c9931e;
+  --color-gold-50: #faf3e3;
+  --color-gold-100: #f3e7cc;
+  --color-gold-200: #ebd8af;
+  --color-gold-300: #dcc083;
+  --color-gold-600: #9a6b0e;
+  --color-gold-700: #8a5d0a;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
   --color-danger-line: #fecaca;
+  --color-success: #0f5c46;
+
+  /* Legacy aliases kept so older semantic classes stay aligned. */
+  --color-ivory: #f4f5f3;
+  --color-sage: #a3b58a;
+  --color-forest: #111816;
+  --color-muted: #515b56;
+  --color-line: #e2e6e1;
 }
 
-@keyframes breathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.05); }
+* {
+  -webkit-tap-highlight-color: transparent;
 }
 
-.animate-breathe {
-  animation: breathe 3s ease-in-out infinite;
+html {
+  scroll-padding-top: 3.5rem;
 }
 
-@keyframes mascot-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-12px); }
-}
-
-.animate-mascot-float {
-  animation: mascot-float 4s ease-in-out infinite;
-}
-
-@keyframes particle-rise {
-  0% { transform: translateY(0) scale(1); opacity: 0; }
-  15% { opacity: 1; }
-  100% { transform: translateY(-140px) scale(0.4); opacity: 0; }
-}
-
-.animate-particle-rise {
-  animation: particle-rise 5s ease-in infinite;
-}
-
-@keyframes shine-sweep {
-  0% { transform: translateX(-120%) skewX(-18deg); }
-  100% { transform: translateX(240%) skewX(-18deg); }
-}
-
-.animate-shine-sweep {
-  animation: shine-sweep 2.8s ease-in-out infinite;
+html,
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
 @keyframes mascot-tap-bounce {
   0% { transform: scale(1); }
-  35% { transform: scale(1.18, 0.88); }
-  60% { transform: scale(0.94, 1.08); }
-  80% { transform: scale(1.04, 0.97); }
+  35% { transform: scale(1.12, 0.92); }
+  60% { transform: scale(0.96, 1.05); }
+  80% { transform: scale(1.02, 0.98); }
   100% { transform: scale(1); }
 }
-
 .animate-mascot-tap {
-  animation: mascot-tap-bounce 0.55s ease-out;
+  animation: mascot-tap-bounce 0.45s ease-out;
+}
+
+@keyframes mascot-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+.animate-mascot-shake {
+  animation: mascot-shake 0.35s ease-in-out;
 }
 
 @keyframes bubble-pop {
-  0% { transform: scale(0.6) translateY(8px); opacity: 0; }
-  60% { transform: scale(1.05) translateY(0); opacity: 1; }
+  0% { transform: scale(0.92) translateY(4px); opacity: 0; }
   100% { transform: scale(1) translateY(0); opacity: 1; }
 }
-
 .animate-bubble-pop {
-  animation: bubble-pop 0.35s ease-out;
+  animation: bubble-pop 0.2s ease-out;
+}
+
+@keyframes xp-rise {
+  0% { transform: translateY(6px) scale(0.92); opacity: 0; }
+  25% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-18px) scale(1); opacity: 0; }
+}
+.animate-xp-rise {
+  opacity: 0;
+  animation: xp-rise 0.9s ease-out forwards;
 }
 
 @keyframes toast-in {
-  0% { transform: translate(-50%, -16px); opacity: 0; }
-  100% { transform: translate(-50%, 0); opacity: 1; }
+  0% { transform: translateY(-8px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
 }
-
 .animate-toast-in {
-  animation: toast-in 0.3s ease-out;
+  animation: toast-in 0.22s ease-out;
 }
 
-/* ============================================================
-   Evolusi Maskot Aseta — efek lembut & natural (atmosferik)
-   Semua opacity rendah; tidak ada garis kasar / stiker.
-   ============================================================ */
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.animate-sheet-up {
+  animation: sheet-up 260ms cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+}
 
-/* "Bernapas" sangat halus pada telur (Lv 2-3): scale 1 → 1.015. */
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-overlay-in {
+  animation: overlay-in 180ms ease-out 1 both;
+}
+
+/* Legacy ambient classes kept for the optional mascot/Spline components. */
 @keyframes egg-breathe {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.015); }
@@ -126,23 +157,6 @@
   animation: egg-breathe 3.6s ease-in-out infinite;
 }
 
-/* Getar halus (shake) singkat saat tap ditolak karena batas sapa harian
-   sudah tercapai. Amplitudo kecil & cepat supaya terasa "menolak dengan
-   ramah", bukan error. Diputar ulang lewat `key` pada elemen maskot. */
-@keyframes mascot-shake {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-5px); }
-  40% { transform: translateX(5px); }
-  60% { transform: translateX(-3px); }
-  80% { transform: translateX(3px); }
-}
-.animate-mascot-shake {
-  animation: mascot-shake 0.4s ease-in-out;
-}
-
-/* Denyut lembut pada backlight glow (Lv 9-10). Memakai properti CSS
-   `scale` (independen dari `translate`) agar tidak menimpa
-   penempatan `-translate-y-1/2` pada elemen glow. */
 @keyframes aura-breathe {
   0%, 100% { opacity: 0.55; scale: 1; }
   50% { opacity: 1; scale: 1.05; }
@@ -151,8 +165,6 @@
   animation: aura-breathe 4.5s ease-in-out infinite;
 }
 
-/* Kedip sangat halus untuk percikan telur (Lv 3). Opacity dikunci rendah
-   (0.08 → 0.3) agar hanya kesan "bernafas" samar, bukan kilat kasar. */
 @keyframes sparkle-twinkle {
   0%, 100% { opacity: 0.08; transform: scale(0.85); }
   50% { opacity: 0.3; transform: scale(1.1); }
@@ -161,146 +173,54 @@
   animation: sparkle-twinkle 3.2s ease-in-out infinite;
 }
 
-/* Kilatan singkat di atas frame scanner saat QR berhasil tertangkap.
-   Satu kali jalan (tanpa `infinite`) — elemen dihapus dari DOM segera
-   setelahnya, jadi animasi tidak pernah berulang. */
-@keyframes scan-flash {
-  0% { opacity: 0.85; }
-  100% { opacity: 0; }
-}
-.animate-scan-flash {
-  animation: scan-flash 420ms ease-out 1 forwards;
-}
-
-/* ============================================================
-   UI Polish: Micro-interactions & Touch Target Standards
-   ============================================================ */
-
-/* Touch target minimum: 44x44px (min-h-11 ≈ 44px at default root font) */
 .touch-target {
   min-height: 44px;
   min-width: 44px;
 }
 
-@media (max-width: 430px) {
-  .touch-target {
-    min-height: 48px;
-    min-width: 48px;
-  }
-}
-
-/* Soft radial backdrop behind the mascot stage. Theme tokens keep the tint
-   consistent with the brand palette, and color-mix avoids hard-coded hex. */
-.mascot-stage-glow {
-  background: radial-gradient(
-    circle at 50% 45%,
-    color-mix(in srgb, var(--color-brand) 7%, transparent) 0%,
-    color-mix(in srgb, var(--color-gold) 6%, transparent) 48%,
-    transparent 72%
-  );
-}
-
-/* XP progress: subtly recessed track + a calm brand-to-sage fill. */
 .xp-track {
-  background: color-mix(in srgb, var(--color-line) 65%, white);
-  box-shadow: inset 0 1px 1px rgb(15 23 42 / 0.05);
+  background: var(--bg-subtle);
 }
 .xp-fill {
-  background: linear-gradient(90deg, var(--color-brand), color-mix(in srgb, var(--color-brand) 65%, var(--color-sage)));
+  background: var(--brand-primary);
+  transition: width 400ms ease-out;
 }
 
-/* Button press feedback - universal active:scale-95 */
 .btn-press {
-  transition: transform 120ms ease-out, background-color 150ms ease-out, box-shadow 150ms ease-out, border-color 150ms ease-out;
+  transition: transform 120ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
 }
 .btn-press:active {
-  transform: scale(0.95);
+  transform: scale(0.98);
 }
 
-/* Card hover/tap elevation */
 .card-elevate {
-  transition: box-shadow 200ms ease-out, border-color 200ms ease-out, transform 100ms ease-out;
+  transition: border-color 160ms ease-out, background-color 160ms ease-out;
 }
 .card-elevate:hover {
-  box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.12), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
-  border-color: var(--color-sage);
-}
-.card-elevate:active {
-  transform: scale(0.995);
+  border-color: var(--border-strong);
 }
 
-/* Tab switch animation */
 .tab-panel {
-  animation: tab-panel-in 220ms ease-out 1 both;
+  animation: tab-panel-in 200ms ease-out 1 both;
 }
 @keyframes tab-panel-in {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* Progress bar smooth animation */
 .progress-bar-smooth {
-  transition: width 600ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  transition: width 400ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
-/* Badge pulse for completed missions */
-@keyframes badge-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
-  50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
-}
-.badge-complete {
-  animation: badge-pulse 2s ease-out infinite;
-}
-
-/* Gold pulse dot on the nav "Evolusi" item — signals claimable daily-mission
-   XP. Uses the same low-key ring pattern as badge-pulse, in the gold token
-   color, so attention is drawn without a harsh blink. */
-@keyframes quest-dot-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(229, 180, 84, 0.5); }
-  50% { box-shadow: 0 0 0 5px rgba(229, 180, 84, 0); }
-}
-.quest-dot-pulse {
-  animation: quest-dot-pulse 2s ease-out infinite;
-}
-
-/* Chart tooltip/card smooth entry */
-@keyframes chart-card-in {
-  from { opacity: 0; transform: translateY(6px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.chart-card {
-  animation: chart-card-in 260ms ease-out 1 both;
-}
-
-/* Modal overlay fade */
-@keyframes modal-overlay-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes modal-content-in {
-  from { opacity: 0; transform: translateY(16px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.modal-overlay {
-  animation: modal-overlay-in 200ms ease-out 1 both;
-}
-.modal-content {
-  animation: modal-content-in 280ms cubic-bezier(0.16, 1, 0.3, 1) 1 both;
-}
-
-/* Input focus ring - consistent across all inputs.
-   Brand (emerald-700) clears the 3:1 focus-visibility contrast floor, which
-   emerald-500 #10b981 (2.3:1 on white) did not. */
 .input-focus {
   transition: border-color 150ms ease-out, box-shadow 150ms ease-out, background-color 150ms ease-out;
 }
 .input-focus:focus {
   outline: none;
-  border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.15);
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 2px var(--brand-primary);
 }
 
-/* Slider thumb styling for touch */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
@@ -310,7 +230,7 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 9999px;
-  background: var(--color-line);
+  background: var(--border-hairline);
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -318,50 +238,35 @@ input[type="range"]::-webkit-slider-thumb {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--color-brand);
+  background: var(--brand-primary);
   margin-top: -7px;
-  box-shadow: 0 2px 6px rgba(4, 120, 87, 0.3);
-  transition: transform 150ms ease-out, box-shadow 150ms ease-out;
-}
-input[type="range"]::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
-  box-shadow: 0 4px 12px rgba(4, 120, 87, 0.4);
+  transition: transform 150ms ease-out;
 }
 input[type="range"]::-webkit-slider-thumb:active {
-  transform: scale(1.3);
+  transform: scale(1.15);
 }
 input[type="range"]::-moz-range-track {
   height: 6px;
   border-radius: 9999px;
-  background: var(--color-line);
+  background: var(--border-hairline);
   border: none;
 }
 input[type="range"]::-moz-range-thumb {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--color-brand);
+  background: var(--brand-primary);
   border: none;
-  box-shadow: 0 2px 6px rgba(4, 120, 87, 0.3);
-  transition: transform 150ms ease-out;
-}
-input[type="range"]::-moz-range-thumb:hover {
-  transform: scale(1.15);
 }
 
-/* Focus visible for keyboard navigation.
-   The old rules used Tailwind-only `ring`/`ring-offset`/`ring-color`
-   declarations, which are NOT valid plain CSS — the ring never rendered.
-   An outline is the reliable, standard way to draw a keyboard focus ring. */
 .focus-visible-ring:focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
 }
 
-/* Scrollbar styling for content areas */
 .custom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: var(--color-slate-300) transparent;
+  scrollbar-color: var(--border-strong) transparent;
 }
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
@@ -371,33 +276,22 @@ input[type="range"]::-moz-range-thumb:hover {
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: var(--color-slate-300);
+  background-color: var(--border-strong);
   border-radius: 9999px;
 }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-slate-400);
-}
 
-/* Hide scrollbar utility for horizontal scrollable level indicators */
 .scrollbar-hide {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;      /* Firefox */
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 .scrollbar-hide::-webkit-scrollbar {
-  display: none;              /* Chrome, Safari, Opera */
+  display: none;
 }
 
-/* ============================================================
-   Grafik pertumbuhan (GrowthChart)
-   Semua koordinat, grid, dan tinggi kurva dihitung dari `series` (props
-   reaktif), bukan dari angka statis — jadi grafik mengikuti data apa pun.
-   Motion di sini murni CSS (tanpa state/effect) supaya komponen tetap aman
-   di server render dan bebas hydration mismatch.
+.safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
 
-   `pathLength={1}` pada <path> membuat panjang kurva dinormalisasi jadi 1,
-   sehingga animasi "gambar garis" cukup `stroke-dashoffset: 1 → 0` tanpa
-   perlu mengukur panjang path sungguhan di DOM.
-   ============================================================ */
 @keyframes chart-draw {
   from { stroke-dashoffset: 1; }
   to { stroke-dashoffset: 0; }
@@ -407,7 +301,6 @@ input[type="range"]::-moz-range-thumb:hover {
   stroke-dashoffset: 0;
   animation: chart-draw 900ms ease-out 1 both;
 }
-
 @keyframes chart-fade {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -415,83 +308,41 @@ input[type="range"]::-moz-range-thumb:hover {
 .chart-area {
   animation: chart-fade 700ms ease-out 1 both;
 }
-
-/* Cincin lembut di titik akhir: memudar sambil melebar sekali saja. */
-@keyframes chart-halo {
-  0% { opacity: 0.4; transform: scale(0.55); }
-  70%, 100% { opacity: 0; transform: scale(1.8); }
+.chart-card {
+  animation: chart-card-in 260ms ease-out 1 both;
 }
-.chart-halo {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: chart-halo 2.4s ease-out 1 forwards;
-}
-
-/* Transisi mulus saat `series` berubah (mis. setelah setoran / pencairan).
-   `d`, `cx`, `cy`, `r`, dan `opacity` bisa diinterpolasi di browser modern;
-   browser lama hanya Hop (snap) — hasil akhirnya tetap sama. */
-.chart-anim {
-  transition:
-    d 500ms ease-in-out,
-    cx 500ms ease-in-out,
-    cy 500ms ease-in-out,
-    r 300ms ease-in-out,
-    opacity 300ms ease-in-out;
-}
-
-/* Kartu detail GrowthChart: muncul halus tiap titik dipilih. Di-key ulang
-   lewat `key={selectedIndex}` supaya animasi ikut diputar ulang setiap kali
-   pindah titik (bukan cuma saat kartu pertama kali mount). */
 @keyframes chart-card-in {
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.chart-card {
-  animation: chart-card-in 260ms ease-out 1 both;
+.chart-anim {
+  transition: d 500ms ease-in-out, cx 500ms ease-in-out, cy 500ms ease-in-out, r 300ms ease-in-out, opacity 300ms ease-in-out;
 }
 
-/* Cincin penanda titik aktif: denyut pelan berulang sampai pindah titik. */
-@keyframes chart-point-pulse {
-  0% { opacity: 0.55; transform: scale(0.7); }
-  70%, 100% { opacity: 0; transform: scale(2.1); }
-}
-.chart-point-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: chart-point-pulse 1.8s ease-out infinite;
-}
-
-/* Horizontal overflow prevention on mobile */
+/* Horizontal overflow prevention on small screens. */
 @media (max-width: 430px) {
-  html, body, #__next {
+  html, body {
     overflow-x: hidden;
     max-width: 100vw;
-  }
-  .mobile-safe {
-    max-width: 100vw;
-    overflow-x: hidden;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .chart-line,
   .chart-area,
-  .chart-halo,
   .chart-card,
-  .chart-point-pulse,
-  .animate-breathe,
-  .animate-mascot-float,
+  .animate-mascot-tap,
+  .animate-mascot-shake,
+  .animate-bubble-pop,
+  .animate-xp-rise,
+  .animate-toast-in,
+  .animate-sheet-up,
+  .animate-overlay-in,
+  .animate-egg-breathe,
   .animate-aura-breathe,
   .animate-sparkle-twinkle,
-  .animate-mascot-tap,
-  .animate-bubble-pop,
-  .animate-toast-in,
-  .animate-egg-breathe,
-  .animate-mascot-shake,
   .tab-panel,
-  .progress-bar-smooth,
-  .badge-complete,
-  .quest-dot-pulse {
+  .progress-bar-smooth {
     animation: none !important;
     transition: none !important;
   }

@@ -37,6 +37,13 @@ const CARA_KERJA = [
   },
 ] as const;
 
+const TAP_LINES = [
+  'Halo! Terus nabung receh, ya.',
+  'Aku senang kamu sapa.',
+  'Receh kecil, progres besar.',
+  'Misi harian makin dekat.',
+] as const;
+
 type Props = {
   state: SavingsState;
   onClaimMission: (kind: QuestKind) => void;
@@ -45,52 +52,87 @@ type Props = {
 
 /** Evolution guide + daily quests — the Evolusi view. */
 export function EvolveView({ state, onClaimMission, onMascotTap }: Props) {
-  const currentLevel = getMascotLevel(state.balance).level;
+  const currentLevel = getMascotLevel(state.totalXp).level;
   // 0 means "follow the user's level" — no effect needed to sync the slider.
   const [previewLevel, setPreviewLevel] = useState(0);
+  const [tapTick, setTapTick] = useState(0);
   const level = previewLevel || currentLevel;
   const info = mascotInfoForLevel(level);
-  const xp = getXpProgress(state.balance);
+  const xp = getXpProgress(state.totalXp);
   const missions = missionsFromState(state);
+  // LEVEL_TITLES is domain data; keep the badge copy free of UI emoji.
+  const displayTitle = info.title.replace(' 🏆', '');
 
   return (
-    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12 lg:gap-6">
+    <div className="flex w-full min-w-0 flex-col gap-3">
       <section
         aria-labelledby="evolve-title"
-        className="rounded-3xl border border-line bg-white p-5 md:p-6 lg:col-span-5"
+        className="rounded-2xl border border-hairline bg-surface p-4"
       >
         <div className="flex items-center justify-between gap-2">
-          <h2 id="evolve-title" className="text-sm font-semibold text-muted">Panggung Evolusi</h2>
-          <span className="rounded-full bg-gold-50 px-2.5 py-1 text-xs font-bold text-gold-700 ring-1 ring-gold-200">
+          <h2 id="evolve-title" className="text-sm font-semibold text-ink-soft">
+            Panggung Evolusi
+          </h2>
+          <span className="rounded-full bg-gold-50 px-2.5 py-1 text-[11px] font-semibold text-gold-700 tabular-nums">
             Lv {level} / {MAX_LEVEL}
           </span>
         </div>
 
-        <div className="relative mt-4 flex h-52 items-center justify-center rounded-2xl bg-linear-to-b from-emerald-50 to-white">
-          <div aria-hidden className="absolute inset-8 rounded-full bg-sage/20 blur-2xl" />
+        <div className="relative mt-3 flex h-56 flex-col items-center justify-center gap-1 rounded-xl bg-gold-50 px-3">
+          <div className="flex h-7 w-full items-center justify-center">
+            {tapTick > 0 && (
+              <p
+                key={`bubble-${tapTick}`}
+                className="animate-bubble-pop max-w-full truncate rounded-full border border-hairline bg-surface px-3 py-1 text-[11px] font-medium text-ink-soft"
+              >
+                {TAP_LINES[(tapTick - 1) % TAP_LINES.length]}
+              </p>
+            )}
+          </div>
           <button
             type="button"
-            onClick={onMascotTap}
+            onClick={() => {
+              onMascotTap();
+              setTapTick((value) => value + 1);
+            }}
             aria-label={`Sapa ${info.name} untuk progres misi harian`}
-            className="relative flex h-40 w-40 items-center justify-center rounded-full transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            className="relative flex size-36 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- animated GIF mascot */}
-            <img
-              src={info.gif}
-              alt={`Maskot ${info.name} level ${level}`}
-              width={176}
-              height={176}
-              className="h-40 w-40 rounded-full object-contain"
-            />
+            {tapTick > 0 && (
+              <span
+                key={`xp-${tapTick}`}
+                aria-hidden
+                className="animate-xp-rise pointer-events-none absolute -top-1 right-1 z-10 text-xs font-semibold text-gold-700 tabular-nums"
+              >
+                +50 XP
+              </span>
+            )}
+            <span
+              key={`mascot-${tapTick}`}
+              className={
+                tapTick > 0
+                  ? 'animate-mascot-tap flex size-36 items-center justify-center'
+                  : 'flex size-36 items-center justify-center'
+              }
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- animated GIF mascot */}
+              <img
+                src={info.gif}
+                alt={`Maskot ${info.name} level ${level}`}
+                width={144}
+                height={144}
+                className="size-36 object-contain"
+              />
+            </span>
           </button>
         </div>
 
-        <div className="mt-4 text-center">
-          <p className="text-lg font-black text-forest">{info.name}</p>
-          <p className="text-sm text-muted">{info.title}</p>
+        <div className="mt-3 text-center">
+          <p className="text-[15px] font-semibold text-ink">{info.name}</p>
+          <p className="text-xs text-ink-soft">{displayTitle}</p>
         </div>
 
-        <label htmlFor="level-slider" className="mt-5 block text-xs font-semibold text-forest">
+        <label htmlFor="level-slider" className="mt-4 block text-xs font-medium text-ink-soft">
           Pratinjau level Aseta
         </label>
         <input
@@ -101,22 +143,24 @@ export function EvolveView({ state, onClaimMission, onMascotTap }: Props) {
           step={1}
           value={level}
           onChange={e => setPreviewLevel(Number(e.target.value))}
-          className="mt-2 h-11 w-full sm:h-5"
+          className="mt-1 h-11 w-full accent-brand"
           aria-valuetext={`Level ${level}, ${info.name}`}
         />
-        <div className="mt-1 flex justify-between text-[10px] text-muted tabular-nums">
+        <div className="flex justify-between text-[11px] text-ink-muted tabular-nums">
           <span>Lv 1</span>
           <span>Lv {MAX_LEVEL}</span>
         </div>
 
-        <div className="mt-4 rounded-2xl bg-ivory p-4">
-          <p className="text-xs font-semibold text-muted">Target XP level ini</p>
-          <p className="mt-1 text-lg font-black tabular-nums text-forest">
-            {LEVEL_TARGETS[level - 1].toLocaleString('id-ID')} XP
-          </p>
-          <p className="mt-0.5 text-[11px] text-muted tabular-nums">
-            Kumulatif {cumulativeXpForLevel(level).toLocaleString('id-ID')} XP · kamu sekarang{' '}
-            {xp.current.toLocaleString('id-ID')} XP di Lv {getMascotLevel(state.balance).level}
+        <div className="mt-3 border-t border-hairline pt-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="text-xs text-ink-soft">Target XP level ini</p>
+            <p className="text-sm font-semibold text-ink tabular-nums">
+              {LEVEL_TARGETS[level - 1].toLocaleString('id-ID')} XP
+            </p>
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-ink-muted tabular-nums">
+            Kumulatif {cumulativeXpForLevel(level).toLocaleString('id-ID')} XP · sekarang{' '}
+            {xp.current.toLocaleString('id-ID')} XP di Lv {currentLevel}
           </p>
           <div className="xp-track mt-2 h-1.5 overflow-hidden rounded-full">
             <div className="xp-fill h-full rounded-full" style={{ width: `${xp.percent}%` }} />
@@ -124,38 +168,46 @@ export function EvolveView({ state, onClaimMission, onMascotTap }: Props) {
         </div>
       </section>
 
-      <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
-        <section aria-labelledby="missions-title" className="rounded-3xl border border-line bg-white p-5 md:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="missions-title" className="text-sm font-semibold text-muted">Misi Harian</h2>
-            {missions.some((mission) => mission.done && !mission.claimed) && (
-              <span className="flex items-center gap-1 text-xs font-bold text-gold-700">
-                <Sparkles className="size-3.5" aria-hidden /> Klaim XP-nya
-              </span>
-            )}
-          </div>
-          <div className="mt-3">
-            <MissionList missions={missions} onClaim={onClaimMission} />
-          </div>
-        </section>
+      <section
+        aria-labelledby="missions-title"
+        className="rounded-2xl border border-hairline bg-surface p-4"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="missions-title" className="text-sm font-semibold text-ink-soft">
+            Misi Harian
+          </h2>
+          {missions.some(mission => mission.done && !mission.claimed) && (
+            <span className="flex items-center gap-1 text-[11px] font-semibold text-gold-700">
+              <Sparkles className="size-3.5" strokeWidth={1.75} aria-hidden /> Klaim XP-nya
+            </span>
+          )}
+        </div>
+        <div className="mt-1">
+          <MissionList missions={missions} onClaim={onClaimMission} />
+        </div>
+      </section>
 
-        <section aria-labelledby="cara-kerja-title" className="rounded-3xl border border-line bg-white p-5 md:p-6">
-          <h2 id="cara-kerja-title" className="text-sm font-semibold text-muted">Cara Kerja Aseta</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {CARA_KERJA.map(({ Icon, title, body }) => (
-              <div key={title} className="flex items-start gap-3.5">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-brand">
-                  <Icon className="size-4" aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-forest">{title}</h3>
-                  <p className="mt-0.5 text-xs leading-snug text-muted">{body}</p>
-                </div>
+      <section
+        aria-labelledby="cara-kerja-title"
+        className="rounded-2xl border border-hairline bg-surface p-4"
+      >
+        <h2 id="cara-kerja-title" className="text-sm font-semibold text-ink-soft">
+          Cara Kerja Aseta
+        </h2>
+        <div className="mt-2 divide-y divide-hairline">
+          {CARA_KERJA.map(({ Icon, title, body }) => (
+            <div key={title} className="flex items-center gap-3 py-3 last:pb-0">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand">
+                <Icon className="size-4" strokeWidth={1.75} aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-[13px] font-semibold text-ink">{title}</h3>
+                <p className="mt-0.5 text-xs leading-snug text-ink-soft">{body}</p>
               </div>
-            ))}
-          </div>
-        </section>
-      </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

@@ -43,20 +43,28 @@ hex values inside components:
 
 | Token            | Value     | Primary usage                          |
 |------------------|-----------|----------------------------------------|
-| `--color-ivory`  | `#f8faf8` | soft off-white background (anti-glare)  |
-| `--color-sage`   | `#a3b58a` | secondary accent                       |
-| `--color-brand`  | `#047857` | deep emerald accent, white text ≥ AA   |
-| `--color-forest` | `#0f172a` | headings / primary text                |
-| `--color-gold`   | `#e5b454` | achievement / evolution accent         |
-| `--color-muted`  | `#475569` | supporting text                        |
-| `--color-line`   | `#e2e8f0` | soft card borders                      |
+| `--color-canvas` / `--bg-canvas` | `#f4f5f3` | neutral app canvas |
+| `--color-surface` / `--bg-surface` | `#ffffff` | flat panels and rows |
+| `--color-subtle` / `--bg-subtle` | `#eef1ee` | secondary controls, inactive chips |
+| `--color-hairline` / `--border-hairline` | `#e2e6e1` | hairline borders and dividers |
+| `--color-brand` / `--brand-primary` | `#0f5c46` | primary CTAs, active states (white text ≥ AA) |
+| `--color-gold` / `--accent-gold-line` | `#c9931e` | Emas Digital / XP visual accents |
+| `--color-gold-700` | `#8a5d0a` | AA gold text on `bg-gold-50` |
+| `--color-ink` / `--text-primary` | `#111816` | headings and primary text |
+| `--color-ink-soft` / `--text-secondary` | `#515b56` | supporting text |
+| `--color-ink-muted` / `--text-muted` | `#66706b` | placeholders and captions (full opacity) |
+| `--color-danger` / `--danger` | `#b42318` | errors and destructive actions |
 
-Derived classes in use: `border-line`, `text-forest`, `text-muted`,
-`text-brand`, `bg-ivory`, `bg-brand`, `text-gold`, `bg-sage`.
+Derived classes in use: `border-hairline`, `text-ink`, `text-ink-soft`,
+`text-brand`, `bg-canvas`, `bg-surface`, `bg-brand`, `text-gold-700`,
+`bg-brand-soft`. Legacy aliases (`ivory`, `sage`, `forest`, `muted`,
+`line`) map to the same neutral/green values for older components.
 
-- `--color-brand` is deliberately emerald-700 (not 600) so white text on top of
-  it meets the WCAG AA contrast ratio (≥ 4.5:1). Never "upgrade" it to
+- `--color-brand` / `--brand-primary` is deliberately deep emerald so white
+  text on top meets the WCAG AA contrast ratio (≥ 4.5:1). Never lighten it to
   emerald-600.
+- See `DESIGN.md` for the complete surface, radius, typography and bottom-sheet
+  rules.
 
 ## 4. Modern Tailwind v4 Syntax
 
@@ -70,8 +78,10 @@ Derived classes in use: `border-line`, `text-forest`, `text-muted`,
   For non-standard `z-index`, use the tokens already defined in `@theme`:
   `--z-index-55` / `--z-index-60` (used by the tour ring `z-55` and tooltip
   `z-60`).
-- Colour map: `bg-slate-50` (off-white), `bg-white`, emerald `#059669`,
-  `text-slate-900`/`#0f172a`.
+- Colour map: `bg-canvas` (app canvas), `bg-surface` (flat cards/rows),
+  `bg-subtle` (controls), `text-ink` / `text-ink-soft` / `text-ink-muted`,
+  `text-brand` / `bg-brand` (#0f5c46), `text-gold-700` (#8a5d0a), and
+  `text-danger`. Never use raw hex values in components.
 
 ## 5. Hydration Safety (CRITICAL)
 
@@ -163,13 +173,14 @@ until green **before** closing the task.
 - There must be no hydration mismatch in the browser console.
 - Existing micro-interactions (SFX in `utils/sound.ts`, tilt, shake, "+50 XP"
   particles, daily reset, toasts) must remain intact.
-- Beranda tab layout: `main` = 12-column grid with TWO column wrappers —
-  `lg:col-span-7` (left) and `lg:col-span-5` (right), each `flex flex-col gap-6`,
-  with the grid using `items-start`. Per-card auto-placement without a wrapper
-  is **forbidden** (it makes cards straddle row boundaries). Uniform cards:
-  `rounded-2xl border border-line bg-white p-4 sm:p-5`.
+- Beranda tab layout: the dashboard renders inside a centred `max-w-[430px]`
+  mobile app frame (`components/aseta/dashboard.tsx`); `home-view.tsx` is a
+  single-column flat stack of `rounded-2xl border border-hairline bg-surface`
+  panels (Hero Balance, Quick Actions, Mascot strip, PortfolioCard, LockedGoal,
+  RecentActivity) separated by `gap-3`. The old 12-column desktop grid is
+  retired.
 - Guard against horizontal overflow on pages containing scroll rows:
-  `w-full max-w-full overflow-x-hidden` at the root, `min-w-0` on flex columns,
+  `w-full max-w-full overflow-x-clip` at the root, `min-w-0` on flex columns,
   and `w-full min-w-0 overflow-x-auto` on chip rows.
 
 ---

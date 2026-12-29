@@ -1,91 +1,118 @@
 'use client';
 
-import { Flame, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowLeft, Flame, Settings } from 'lucide-react';
 import type { AsetaTab } from '@/lib/aseta';
+import { cn } from '@/lib/utils';
 import { AsetaLogo } from './aseta-logo';
 
 type Props = {
   streak: number;
   level: number;
   active: AsetaTab;
-  onReset: () => void;
   onNavigate: (tab: AsetaTab) => void;
+  onBack?: () => void;
 };
 
-export function TopNav({ streak, level, active, onReset, onNavigate }: Props) {
+const NAV_ITEMS: { id: AsetaTab; label: string }[] = [
+  { id: 'home', label: 'Beranda' },
+  { id: 'scan', label: 'Scan' },
+  { id: 'history', label: 'Riwayat' },
+  { id: 'evolve', label: 'Evolusi' },
+];
+
+const TAB_TITLES: Record<AsetaTab, string> = {
+  home: 'Beranda',
+  scan: 'Scan',
+  history: 'Riwayat',
+  evolve: 'Evolusi',
+  settings: 'Pengaturan',
+};
+
+export function TopNav({ streak, level, active, onNavigate, onBack }: Props) {
   return (
-    <header className="sticky top-0 z-30 border-b border-line/70 bg-ivory/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 md:px-6">
-        <button
-          type="button"
-          onClick={() => onNavigate('home')}
-          className="flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-          aria-label="ASETA beranda"
-        >
-          <AsetaLogo />
-          <span className="text-lg font-extrabold tracking-tight text-forest">ASETA</span>
-        </button>
+    <header className="sticky top-0 z-30 border-b border-hairline bg-surface pt-[env(safe-area-inset-top)]">
+      <div className="flex h-14 items-center justify-between gap-2 px-3">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          {active !== 'home' ? (
+            <>
+              <button
+                type="button"
+                onClick={() => (onBack ? onBack() : onNavigate('home'))}
+                aria-label="Kembali"
+                title="Kembali"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                <ArrowLeft className="size-5" aria-hidden />
+              </button>
+              <span className="min-w-0 truncate text-base font-semibold tracking-tight text-ink">
+                {TAB_TITLES[active]}
+              </span>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigate('home')}
+              className="flex min-h-11 min-w-11 shrink-0 items-center gap-2 rounded-lg pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              aria-label="ASETA beranda"
+            >
+              <AsetaLogo className="size-8" />
+              <span className="text-[17px] font-bold tracking-tight text-ink">ASETA</span>
+            </button>
+          )}
+        </div>
 
-        <nav aria-label="Navigasi utama" className="hidden items-center gap-6 text-sm font-medium text-muted md:flex">
-          <button
-            type="button"
-            onClick={() => onNavigate('home')}
-            aria-current={active === 'home' ? 'page' : undefined}
-            className={active === 'home' ? 'font-semibold text-brand' : 'transition-colors hover:text-forest'}
-          >
-            Beranda
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('scan')}
-            aria-current={active === 'scan' ? 'page' : undefined}
-            className={active === 'scan' ? 'font-semibold text-brand' : 'transition-colors hover:text-forest'}
-          >
-            Scan
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('history')}
-            aria-current={active === 'history' ? 'page' : undefined}
-            className={active === 'history' ? 'font-semibold text-brand' : 'transition-colors hover:text-forest'}
-          >
-            Riwayat
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('evolve')}
-            aria-current={active === 'evolve' ? 'page' : undefined}
-            className={active === 'evolve' ? 'font-semibold text-brand' : 'transition-colors hover:text-forest'}
-          >
-            Evolusi
-          </button>
-        </nav>
-
-        <div className="flex items-center gap-2">
-          <span className="flex items-center gap-1 rounded-full bg-gold-50 px-2.5 py-1 text-xs font-semibold text-gold-700 tabular-nums ring-1 ring-gold-100">
-            <Flame className="size-3.5" aria-hidden />
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="flex h-8 items-center gap-1 whitespace-nowrap rounded-full bg-subtle px-2.5 text-xs font-semibold text-ink-soft tabular-nums">
+            <Flame className="size-3.5 text-gold-600" aria-hidden />
             {streak}
             <span className="sr-only">hari beruntun</span>
           </span>
-          <span className="flex items-center gap-1 rounded-full bg-gold-50 px-2.5 py-1 text-xs font-semibold text-gold-700 ring-1 ring-gold-200">
-            <Sparkles className="size-3.5" aria-hidden />
+          <span className="flex h-8 items-center whitespace-nowrap rounded-full bg-gold-50 px-2.5 text-xs font-semibold text-gold-700 tabular-nums">
             Lv {level}
           </span>
-          <button
-            type="button"
-            onClick={onReset}
-            aria-label="Reset semua data"
-            title="Reset Data"
-            className="flex size-11 items-center justify-center rounded-full border border-line bg-white text-muted transition-colors hover:text-forest focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:size-9"
-          >
-            <RotateCcw className="size-4" aria-hidden />
-          </button>
+          {active === 'home' && (
+            <button
+              type="button"
+              onClick={() => onNavigate('settings')}
+              aria-label="Pengaturan"
+              title="Pengaturan"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-subtle hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              <Settings className="size-4" strokeWidth={1.75} aria-hidden />
+            </button>
+          )}
           <AsetaLogo
-            className="hidden size-9 rounded-full ring-1 ring-line sm:block"
+            className="hidden size-8 shrink-0 rounded-lg sm:block"
             label="Profil ASETA"
           />
         </div>
       </div>
+
+      <nav
+        aria-label="Navigasi utama"
+        className="hidden border-t border-hairline px-2 md:flex"
+      >
+        {NAV_ITEMS.map(item => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onNavigate(item.id)}
+            aria-current={active === item.id ? 'page' : undefined}
+            className={cn(
+              'relative flex min-h-11 flex-1 items-center justify-center text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand',
+              active === item.id ? 'font-semibold text-brand' : 'text-ink-soft hover:text-ink',
+            )}
+          >
+            {item.label}
+            {active === item.id && (
+              <span
+                aria-hidden
+                className="absolute inset-x-5 bottom-0 h-0.5 rounded-full bg-brand"
+              />
+            )}
+          </button>
+        ))}
+      </nav>
     </header>
   );
 }
