@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Check,
+  Copy,
   Download,
   FileJson,
   KeyRound,
@@ -22,6 +23,15 @@ import {
 } from '@/utils/aseta';
 import { sanitizeAmountDraft } from '@/utils/amount';
 import { hashPin, PIN_DISCLAIMER } from '@/utils/pin';
+import { buildHistoryCsv, exportStateJson } from '@/utils/backup';
+import { copyText } from '@/utils/clipboard';
+import {
+  clearDiagnostics,
+  formatDiagnostics,
+  getDiagnosticsServerSnapshot,
+  getDiagnosticsSnapshot,
+  subscribeDiagnostics,
+} from '@/lib/diagnostics';
 import { MAX_IMPORT_BYTES } from '@/lib/state';
 import type { SavingsState } from '@/types';
 import { BottomSheet } from './bottom-sheet';
@@ -179,7 +189,14 @@ export function SettingsView({
   const [backupFeedback, setBackupFeedback] = useState<{ tone: 'ok' | 'error'; text: string } | null>(
     null,
   );
+  const [backupCopyKind, setBackupCopyKind] = useState<'json' | 'csv' | null>(null);
+  const [diagnosticsFeedback, setDiagnosticsFeedback] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const diagnostics = useSyncExternalStore(
+    subscribeDiagnostics,
+    getDiagnosticsSnapshot,
+    getDiagnosticsServerSnapshot,
+  );
 
   useEffect(() => {
     const ref = backHandlerRef;
@@ -233,20 +250,57 @@ export function SettingsView({
 
   function exportJson() {
     const ok = onExportJson();
-    setBackupFeedback(
-      ok
-        ? { tone: 'ok', text: 'File cadangan JSON berhasil diunduh.' }
-        : { tone: 'error', text: 'Gagal membuat file cadangan di browser ini.' },
-    );
+    if (ok) {
+      setBackupCopyKind(null);
+      setBackupFeedback({ tone: 'ok', text: 'File cadangan JSON berhasil diunduh.' });
+    } else {
+      setBackupCopyKind('json');
+      setBackupFeedback({
+        tone: 'error',
+        text: 'Unduhan file diblokir WebView Android. Salin isi cadangan JSON lewat tombol di bawah.',
+      });
+    }
   }
 
   function exportCsv() {
     const ok = onExportCsv();
-    setBackupFeedback(
-      ok
-        ? { tone: 'ok', text: 'Riwayat CSV berhasil diunduh.' }
-        : { tone: 'error', text: 'Gagal membuat file CSV di browser ini.' },
-    );
+    if (ok) {
+      setBackupCopyKind(null);
+      setBackupFeedback({ tone: 'ok', text: 'Riwayat CSV berhasil diunduh.' });
+    } else {
+      setBackupCopyKind('csv');
+      setBackupFeedback({
+        tone: 'error',
+        text: 'Unduhan file diblokir WebView Android. Salin riwayat CSV lewat tombol di bawah.',
+      });
+    }
+  }
+
+  async function copyBackupContent() {
+    if (!backupCopyKind) return;
+    const content =
+      backupCopyKind === 'json' ? exportStateJson(state) : buildHistoryCsv(state.history);
+    const ok = await copyText(content);
+    if (ok) {
+      setBackupCopyKind(null);
+      setBackupFeedback({
+        tone: 'ok',
+        text:
+          backupCopyKind === 'json'
+            ? 'Isi cadangan JSON tersalin ke clipboard.'
+            : 'Riwayat CSV tersalin ke clipboard.',
+      });
+    } else {
+      setBackupFeedback({
+        tone: 'error',
+        text: 'Gagal menyalin. Buka ASETA di browser untuk mengunduh file cadangan.',
+      });
+    }
+  }
+
+  async function copyDiagnosticsLog() {
+    const ok = await copyText(formatDiagnostics(diagnostics));
+    setDiagnosticsFeedback(ok ? 'Log diagnostik tersalin.' : 'Gagal menyalin log diagnostik.');
   }
 
   async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>) {
@@ -298,10 +352,11 @@ export function SettingsView({
               id="settings-daily-cap-input"
               type="text"
               inputMode="numeric"
+              enterKeyHint="done"
               placeholder="Contoh: 20000"
               value={capDraft.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
               onChange={event => setCapDraftOverride(sanitizeAmountDraft(event.target.value, 10))}
-              className="input-focus min-h-11 w-full min-w-0 rounded-lg border border-hairline bg-surface px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted"
+              className="input-focus min-h-11 w-full min-w-0 rounded-lg border border-hairline bg-surface px-3 text-base text-ink tabular-nums placeholder:text-ink-muted"
             />
             <button
               type="button"
@@ -407,6 +462,7 @@ export function SettingsView({
               <input
                 id="settings-bank"
                 type="text"
+                enterKeyHint="next"
                 maxLength={32}
                 placeholder="Contoh: BCA / Dana"
                 value={bankDraft}
@@ -415,7 +471,7 @@ export function SettingsView({
                   setDestError('');
                   setDestNotice('');
                 }}
-                className="input-focus mt-1.5 min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-sm text-ink placeholder:text-ink-muted"
+                className="input-focus mt-1.5 min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-base text-ink placeholder:text-ink-muted"
               />
             </div>
             <div>
@@ -426,6 +482,7 @@ export function SettingsView({
                 id="settings-account"
                 type="text"
                 inputMode="numeric"
+                enterKeyHint="done"
                 maxLength={20}
                 placeholder="Contoh: 1234567890"
                 value={accountDraft}
@@ -434,7 +491,7 @@ export function SettingsView({
                   setDestError('');
                   setDestNotice('');
                 }}
-                className="input-focus mt-1.5 min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted"
+                className="input-focus mt-1.5 min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-base text-ink tabular-nums placeholder:text-ink-muted"
               />
               {accountDraft.length > 0 && (
                 <p className="mt-1 text-[11px] text-ink-muted tabular-nums">
@@ -502,6 +559,16 @@ export function SettingsView({
               <Download className="size-3.5" strokeWidth={1.75} aria-hidden />
               Unduh Riwayat CSV
             </button>
+            {backupCopyKind && (
+              <button
+                type="button"
+                onClick={() => void copyBackupContent()}
+                className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 text-xs font-semibold text-brand transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                <Copy className="size-3.5" strokeWidth={1.75} aria-hidden />
+                Salin Isi {backupCopyKind === 'json' ? 'JSON' : 'CSV'}
+              </button>
+            )}
           </div>
           <p
             role="status"
@@ -512,6 +579,51 @@ export function SettingsView({
           >
             {backupFeedback?.text ?? ''}
           </p>
+        </section>
+
+        {/* Diagnostics */}
+        <section aria-labelledby="settings-diagnostics-title" className="p-4">
+          <h2 id="settings-diagnostics-title" className="text-sm font-semibold text-ink">
+            Diagnostik
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+            {diagnostics.length === 0
+              ? 'Belum ada kesalahan runtime yang tercatat di sesi ini.'
+              : `${diagnostics.length} kesalahan runtime tercatat di sesi ini.`}
+          </p>
+          {diagnostics[0] && (
+            <p className="mt-2 line-clamp-2 break-words rounded-lg bg-canvas px-3 py-2 font-mono text-[11px] text-danger">
+              {diagnostics[0].message}
+            </p>
+          )}
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={() => void copyDiagnosticsLog()}
+              className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 text-xs font-semibold text-brand transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              <Copy className="size-3.5" strokeWidth={1.75} aria-hidden />
+              Salin Log
+            </button>
+            {diagnostics.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  clearDiagnostics();
+                  setDiagnosticsFeedback('Log diagnostik dibersihkan.');
+                }}
+                className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 text-xs font-semibold text-danger transition-colors hover:bg-danger-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                <Trash2 className="size-3.5" strokeWidth={1.75} aria-hidden />
+                Bersihkan
+              </button>
+            )}
+          </div>
+          {diagnosticsFeedback && (
+            <p role="status" aria-live="polite" className="mt-2 text-xs font-medium text-brand">
+              {diagnosticsFeedback}
+            </p>
+          )}
         </section>
 
         {/* About */}

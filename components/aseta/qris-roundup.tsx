@@ -115,9 +115,10 @@ export function QrisRoundUp({
               id="daily-cap-input"
               type="text"
               inputMode="numeric"
+              enterKeyHint="done"
               value={capDraft.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}
               onChange={(event) => setCapDraft(sanitizeAmountDraft(event.target.value, 10))}
-              className="input-focus min-h-11 w-full min-w-0 rounded-lg border border-hairline bg-surface px-3 text-sm text-ink tabular-nums"
+              className="input-focus min-h-11 w-full min-w-0 rounded-lg border border-hairline bg-surface px-3 text-base text-ink tabular-nums"
             />
             <button
               type="button"
@@ -143,6 +144,7 @@ export function QrisRoundUp({
             id="manual-qris"
             type="text"
             inputMode="numeric"
+            enterKeyHint="done"
             placeholder="Contoh: 18200"
             value={amountText}
             onChange={(event) => setAmountText(sanitizeAmountDraft(event.target.value, 12))}

@@ -34,6 +34,7 @@ export function BottomSheet({
   const swipe = useRef<{ pointerId: number; startY: number } | null>(null);
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
     swipe.current = { pointerId: event.pointerId, startY: event.clientY };
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
@@ -60,7 +61,7 @@ export function BottomSheet({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45"
+      className="sheet-viewport z-50 flex items-end justify-center bg-black/45"
       onClick={onClose}
     >
       <motion.div

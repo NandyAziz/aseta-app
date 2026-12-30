@@ -1,5 +1,9 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
+import { copyText } from '@/utils/clipboard';
+import { formatDiagnostics, recordDiagnostic } from '@/lib/diagnostics';
+
 type ErrorLike = {
   name?: unknown;
   message?: unknown;
@@ -53,6 +57,25 @@ type ErrorPanelProps = {
  */
 export function ErrorPanel({ error, onRetry }: ErrorPanelProps) {
   const { message, digest } = describeError(error);
+  const recordedRef = useRef<unknown>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (recordedRef.current === error) return;
+    recordedRef.current = error;
+    recordDiagnostic('boundary', error);
+  }, [error]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const handleCopy = async () => {
+    const ok = await copyText(formatDiagnostics());
+    if (ok) setCopied(true);
+  };
 
   return (
     <main className="flex min-h-dvh w-full flex-col items-center justify-center bg-canvas px-4 py-10 text-ink">
@@ -71,7 +94,7 @@ export function ErrorPanel({ error, onRetry }: ErrorPanelProps) {
         </p>
         <pre
           data-testid="error-message"
-          className="mt-4 max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-subtle p-3 font-mono text-xs text-ink"
+          className="mt-4 max-h-48 select-text overflow-auto whitespace-pre-wrap break-words rounded-xl bg-subtle p-3 font-mono text-xs text-ink"
         >
           {message}
           {digest ? `\nKode: ${digest}` : ''}
@@ -83,6 +106,13 @@ export function ErrorPanel({ error, onRetry }: ErrorPanelProps) {
             className="min-h-11 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             Coba Lagi
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className="min-h-11 rounded-xl border border-hairline bg-surface px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            {copied ? 'Detail Tersalin' : 'Salin Detail Error'}
           </button>
           <button
             type="button"

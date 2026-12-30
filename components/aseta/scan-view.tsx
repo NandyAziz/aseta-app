@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, CameraOff, Square } from 'lucide-react';
 import type { Merchant } from '@/lib/aseta';
 import type { Transaction } from '@/types';
+import { isNativePlatform, registerAppStateListener } from '@/lib/native';
 import { QrisRoundUp } from './qris-roundup';
 
 type CameraStatus = 'idle' | 'starting' | 'live' | 'denied' | 'unsupported';
@@ -12,10 +13,16 @@ type CameraStatus = 'idle' | 'starting' | 'live' | 'denied' | 'unsupported';
 function CameraFrame() {
   const [status, setStatus] = useState<CameraStatus>('idle');
   const [error, setError] = useState('');
+  const statusRef = useRef<CameraStatus>('idle');
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const cancelledRef = useRef(false);
   const mountedRef = useRef(true);
+
+  const updateStatus = useCallback((next: CameraStatus) => {
+    statusRef.current = next;
+    setStatus(next);
+  }, []);
 
   const stopCamera = useCallback(() => {
     cancelledRef.current = true;
@@ -24,18 +31,43 @@ function CameraFrame() {
     if (videoRef.current) videoRef.current.srcObject = null;
   }, []);
 
+  const pauseForBackground = useCallback(() => {
+    const current = statusRef.current;
+    if (current !== 'live' && current !== 'starting') return;
+    stopCamera();
+    updateStatus('idle');
+    setError('Kamera dijeda karena aplikasi tidak aktif. Ketuk Mulai Scan untuk melanjutkan.');
+  }, [stopCamera, updateStatus]);
+
   useEffect(() => {
     mountedRef.current = true;
+    let disposed = false;
+    let removeAppState: (() => void) | null = null;
+    const handleVisibility = () => {
+      if (document.hidden) pauseForBackground();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    void registerAppStateListener(isActive => {
+      if (!isActive) pauseForBackground();
+    })
+      .then(cleanup => {
+        if (disposed) cleanup();
+        else removeAppState = cleanup;
+      })
+      .catch(() => {});
     return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', handleVisibility);
+      removeAppState?.();
       mountedRef.current = false;
       stopCamera();
     };
-  }, [stopCamera]);
+  }, [pauseForBackground, stopCamera]);
 
   async function startCamera() {
     setError('');
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setStatus('unsupported');
+      updateStatus('unsupported');
       setError(
         typeof window !== 'undefined' && !window.isSecureContext
           ? 'Kamera hanya bisa diakses lewat HTTPS atau localhost.'
@@ -44,7 +76,7 @@ function CameraFrame() {
       return;
     }
     cancelledRef.current = false;
-    setStatus('starting');
+    updateStatus('starting');
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' },
@@ -63,26 +95,30 @@ function CameraFrame() {
         stopCamera();
         return;
       }
-      setStatus('live');
+      updateStatus('live');
     } catch (err) {
       const wasCancelled = cancelledRef.current || !mountedRef.current;
       stopCamera();
       if (wasCancelled) return;
       const name = err instanceof DOMException ? err.name : '';
-      setStatus('denied');
+      updateStatus('denied');
       setError(
         name === 'NotAllowedError' || name === 'SecurityError'
-          ? 'Izin kamera ditolak. Izinkan akses kamera di pengaturan browser lalu coba lagi.'
+          ? isNativePlatform()
+            ? 'Izin kamera ditolak. Buka Pengaturan Android → Aplikasi → ASETA → Izin → Kamera, lalu coba lagi.'
+            : 'Izin kamera ditolak. Izinkan akses kamera di pengaturan browser lalu coba lagi.'
           : name === 'NotFoundError' || name === 'OverconstrainedError'
             ? 'Tidak ada kamera yang bisa diakses di perangkat ini.'
-            : 'Kamera gagal dimuat. Gunakan preset di panel Pembulatan QRIS untuk tetap menabung.',
+            : name === 'NotReadableError' || name === 'AbortError'
+              ? 'Kamera sedang dipakai aplikasi lain. Tutup aplikasi tersebut lalu coba lagi.'
+              : 'Kamera gagal dimuat. Gunakan preset di panel Pembulatan QRIS untuk tetap menabung.',
       );
     }
   }
 
   function stopCameraAndReset() {
     stopCamera();
-    setStatus('idle');
+    updateStatus('idle');
     setError('');
   }
 

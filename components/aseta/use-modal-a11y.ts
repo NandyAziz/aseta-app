@@ -9,33 +9,53 @@ const useModalEffect = typeof window === 'undefined' ? useEffect : useLayoutEffe
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-// Shared scroll-lock state so overlapping sheets never unlock too early.
-let openSheetCount = 0;
-let previousBodyOverflow = '';
+type SavedScrollStyles = {
+  htmlOverflow: string;
+  bodyOverflow: string;
+  bodyPosition: string;
+};
 
-function lockBodyScroll() {
+// Shared token-based scroll-lock state so overlapping sheets never unlock too
+// early and StrictMode's double mount/cleanup stays balanced.
+const activeLocks = new Set<symbol>();
+let savedStyles: SavedScrollStyles | null = null;
+
+function lockBodyScroll(token: symbol) {
   if (typeof document === 'undefined') return;
-  if (openSheetCount === 0) {
-    previousBodyOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+  if (activeLocks.has(token)) return;
+  if (activeLocks.size === 0) {
+    const html = document.documentElement;
+    const body = document.body;
+    savedStyles = {
+      htmlOverflow: html.style.overflow,
+      bodyOverflow: body.style.overflow,
+      bodyPosition: body.style.position,
+    };
+    // Lock both roots so a sheet never lets the background document scroll in
+    // Android WebView, while the sheet's own `.sheet-safe` scroller stays live.
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
   }
-  openSheetCount += 1;
+  activeLocks.add(token);
 }
 
-/** Releases one lock; returns true only when no other sheet remains open. */
-function unlockBodyScroll(): boolean {
-  if (typeof document === 'undefined') return true;
-  openSheetCount = Math.max(0, openSheetCount - 1);
-  if (openSheetCount === 0) {
-    document.body.style.overflow = previousBodyOverflow;
-    previousBodyOverflow = '';
+/** Releases one token; returns true only when no other sheet remains open. */
+function unlockBodyScroll(token: symbol): boolean {
+  if (!activeLocks.delete(token)) return false;
+  if (activeLocks.size === 0) {
+    if (typeof document !== 'undefined' && savedStyles) {
+      document.documentElement.style.overflow = savedStyles.htmlOverflow;
+      document.body.style.overflow = savedStyles.bodyOverflow;
+      document.body.style.position = savedStyles.bodyPosition;
+    }
+    savedStyles = null;
     return true;
   }
   return false;
 }
 
 /**
- * Modal focus + scroll management: locks body scroll, focuses the first
+ * Modal focus + scroll management: locks document scroll, focuses the first
  * control, closes on Escape, keeps Tab inside the dialog, and restores focus
  * safely even when the trigger element has already unmounted.
  */
@@ -53,8 +73,8 @@ export function useModalA11y(
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const dialog = ref.current;
-    let wasLocked = true;
-    lockBodyScroll();
+    const lockToken = Symbol('aseta-modal-scroll-lock');
+    lockBodyScroll(lockToken);
 
     const focusables = () =>
       Array.from(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
@@ -90,11 +110,7 @@ export function useModalA11y(
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      let shouldRestoreFocus = false;
-      if (wasLocked) {
-        wasLocked = false;
-        shouldRestoreFocus = unlockBodyScroll();
-      }
+      const shouldRestoreFocus = unlockBodyScroll(lockToken);
       try {
         // Never steal focus from a newer sheet that overlaps this exit animation.
         if (

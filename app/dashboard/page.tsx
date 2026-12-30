@@ -37,7 +37,7 @@ import {
   isNativePlatform,
   mirrorStateToPreferences,
   registerAndroidBackButton,
-  restoreStateFromPreferences,
+  restoreStateFromPreferencesDetailed,
   setNativeSystemBarsStyle,
   triggerHaptic,
 } from '@/lib/native';
@@ -319,18 +319,23 @@ export default function AsetaApp() {
     nativeReadyRef.current = false;
     let cancelled = false;
     void (async () => {
+      let hasLocal = false;
+      let restoreFailed = false;
       try {
-        let hasLocal = false;
         try {
           hasLocal = localStorage.getItem(STORAGE_KEY) !== null;
         } catch {
           hasLocal = false;
         }
         if (!hasLocal) {
-          const raw = await restoreStateFromPreferences();
-          if (!cancelled && raw) {
+          const restored = await restoreStateFromPreferencesDetailed();
+          if (!restored.ok) {
+            // A timed-out read must not let the initial empty state overwrite
+            // a potentially newer native Preferences backup.
+            restoreFailed = true;
+          } else if (restored.value && !cancelled) {
             try {
-              const validated = validateImportedState(JSON.parse(raw));
+              const validated = validateImportedState(JSON.parse(restored.value));
               if (validated.ok) {
                 applyState(validated.state);
                 setUndoConsumed(false);
@@ -341,17 +346,19 @@ export default function AsetaApp() {
           }
         }
       } catch {
-        // Unexpected restore failures must never block localStorage writes.
+        restoreFailed = true;
       } finally {
         if (!cancelled) {
           nativeReadyRef.current = true;
-          try {
-            const serialized = JSON.stringify(stateRef.current);
-            if (safeStorageSet(STORAGE_KEY, serialized)) {
-              void mirrorStateToPreferences(serialized);
+          if (!(restoreFailed && !hasLocal)) {
+            try {
+              const serialized = JSON.stringify(stateRef.current);
+              if (safeStorageSet(STORAGE_KEY, serialized)) {
+                void mirrorStateToPreferences(serialized);
+              }
+            } catch {
+              // Storage failures must never break the rendered dashboard.
             }
-          } catch {
-            // Storage failures must never break the rendered dashboard.
           }
         }
       }
@@ -990,7 +997,7 @@ export default function AsetaApp() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink antialiased">
+      <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-canvas text-ink antialiased">
       <Dashboard
         state={viewState}
         active={activeSection}

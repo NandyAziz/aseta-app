@@ -214,7 +214,7 @@ export function LockedGoal({
           : 'Pencairan memindahkan dana dari portofolio kembali ke dompet. Ini hanya simulasi — tidak ada uang sungguhan yang berpindah.';
 
   const inputClass =
-    'input-focus min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-sm text-ink placeholder:text-ink-muted';
+    'input-focus min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-base text-ink placeholder:text-ink-muted';
 
   return (
     <section
@@ -264,6 +264,7 @@ export function LockedGoal({
               ref={nameInputRef}
               id="goal-name"
               type="text"
+              enterKeyHint="next"
               maxLength={MAX_GOAL_NAME_LENGTH}
               placeholder="Contoh: Dana Darurat"
               value={nameDraft}
@@ -298,6 +299,7 @@ export function LockedGoal({
                 id="goal-target"
                 type="text"
                 inputMode="numeric"
+                enterKeyHint="done"
                 placeholder="Contoh: 350000"
                 value={formatDots(targetDraft)}
                 onChange={(event) => {
@@ -442,7 +444,7 @@ export function LockedGoal({
       >
         {warning && (
           <div
-            className="animate-overlay-in fixed inset-0 z-50 flex items-end justify-center bg-black/45"
+            className="animate-overlay-in sheet-viewport z-50 flex items-end justify-center bg-black/45"
             onClick={(event) => {
               if (event.target === event.currentTarget) setWarning(null);
             }}

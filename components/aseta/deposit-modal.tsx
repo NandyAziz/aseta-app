@@ -56,7 +56,7 @@ export function DepositModal({ walletBalance, remainingCap, onClose, onSubmit }:
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45"
+      className="sheet-viewport z-50 flex items-end justify-center bg-black/45"
       onClick={onClose}
     >
       <motion.div
@@ -102,6 +102,7 @@ export function DepositModal({ walletBalance, remainingCap, onClose, onSubmit }:
               id="deposit-amount"
               type="text"
               inputMode="numeric"
+              enterKeyHint="done"
               placeholder="Contoh: 5000"
               value={draft}
               onChange={event => {

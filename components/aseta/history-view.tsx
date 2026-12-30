@@ -91,7 +91,8 @@ export function HistoryView({ history, onSelectTransaction }: Props) {
             placeholder="Cari nama merchant..."
             value={query}
             onChange={event => setQuery(event.target.value)}
-            className="min-h-11 w-full rounded-xl bg-subtle pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            enterKeyHint="search"
+            className="min-h-11 w-full rounded-xl bg-subtle pl-9 pr-3 text-base text-ink placeholder:text-ink-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           />
         </div>
 

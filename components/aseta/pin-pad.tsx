@@ -156,6 +156,7 @@ export function PinPad({
         ref={inputRef}
         type="text"
         inputMode="numeric"
+        enterKeyHint="done"
         pattern="[0-9]*"
         autoComplete="one-time-code"
         aria-label="PIN 6 digit"

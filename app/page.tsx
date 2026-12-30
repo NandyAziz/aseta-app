@@ -62,7 +62,7 @@ const EVOLUTION_BLURB: Record<string, string> = {
  */
 export default function LandingPage() {
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-canvas text-ink antialiased">
+    <div className="min-h-dvh w-full max-w-full overflow-x-clip bg-canvas text-ink antialiased">
       {/* Top bar */}
       <header className="safe-top sticky top-0 z-30 border-b border-hairline bg-surface">
         <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">

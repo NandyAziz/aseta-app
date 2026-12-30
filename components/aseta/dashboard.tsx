@@ -97,7 +97,7 @@ export function Dashboard({
   return (
     <div className="min-h-dvh w-full bg-canvas text-ink">
       <div
-        className={`mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-hidden bg-canvas sm:border-x sm:border-hairline ${
+        className={`mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-clip bg-canvas sm:border-x sm:border-hairline ${
           showTabBar ? 'safe-frame-tabbar' : 'safe-frame-plain'
         }`}
       >

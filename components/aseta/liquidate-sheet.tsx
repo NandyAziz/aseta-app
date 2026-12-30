@@ -352,6 +352,7 @@ export function LiquidateSheet({
               id="liquidateAmount"
               type="text"
               inputMode="numeric"
+              enterKeyHint="next"
               placeholder="0"
               value={amountDraft}
               onChange={event => {
@@ -421,6 +422,7 @@ export function LiquidateSheet({
                 <input
                   id="payout-bank"
                   type="text"
+                  enterKeyHint="next"
                   maxLength={32}
                   placeholder="Contoh: BCA / Dana"
                   value={manualBank}
@@ -428,7 +430,7 @@ export function LiquidateSheet({
                     setManualBank(event.target.value);
                     setError('');
                   }}
-                  className="input-focus mt-1.5 min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-sm text-ink placeholder:text-ink-muted"
+                  className="input-focus mt-1.5 min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-base text-ink placeholder:text-ink-muted"
                 />
               </div>
               <div>
@@ -439,6 +441,7 @@ export function LiquidateSheet({
                   id="payout-account"
                   type="text"
                   inputMode="numeric"
+                  enterKeyHint="done"
                   maxLength={20}
                   placeholder="Contoh: 1234567890"
                   value={manualAccount}
@@ -446,7 +449,7 @@ export function LiquidateSheet({
                     setManualAccount(sanitizeAccountNumber(event.target.value));
                     setError('');
                   }}
-                  className="input-focus mt-1.5 min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted"
+                  className="input-focus mt-1.5 min-h-11 w-full rounded-xl border border-hairline bg-surface px-3 text-base text-ink tabular-nums placeholder:text-ink-muted"
                 />
                 {manualAccount.length > 0 && (
                   <p className="mt-1 text-[11px] text-ink-muted tabular-nums">

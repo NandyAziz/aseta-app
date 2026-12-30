@@ -2,6 +2,7 @@ import { formatRupiah, maskAccountNumber, referenceIdForTransaction } from '@/ut
 import { transactionDateTime, transactionTypeLabel } from '@/lib/aseta';
 import type { SavingsState, Transaction } from '@/types';
 import { MAX_IMPORT_BYTES, isPlainObject, validateImportedState, type ImportValidation } from '@/lib/state';
+import { isNativePlatform } from '@/lib/native';
 
 export { MAX_IMPORT_BYTES };
 
@@ -13,6 +14,9 @@ export function exportStateJson(state: SavingsState): string {
 /** Triggers a local browser download; returns false if the browser blocks it. */
 export function downloadTextFile(filename: string, content: string, mime: string): boolean {
   if (typeof document === 'undefined' || typeof URL === 'undefined') return false;
+  // Android WebView blocks blob-anchor downloads without a native download
+  // listener; fail honestly so Settings can offer the clipboard fallback.
+  if (isNativePlatform()) return false;
   let url = '';
   try {
     if (typeof URL.createObjectURL !== 'function') return false;

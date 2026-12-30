@@ -100,6 +100,47 @@ export async function registerAndroidBackButton(
   }
 }
 
+/**
+ * Subscribes to Capacitor app foreground/background changes. Returns a safe
+ * cleanup function and is a no-op on web/SSR/jsdom. Every bridge call is
+ * bounded by the shared plugin timeout so a hanging listener never blocks UI.
+ */
+export async function registerAppStateListener(
+  handler: (isActive: boolean) => void,
+): Promise<() => void> {
+  if (!isNativePlatform()) return () => {};
+
+  try {
+    const result = await withTimeout(
+      (async () => {
+        const { App } = await import('@capacitor/app');
+        return App.addListener('appStateChange', event => {
+          try {
+            handler(event.isActive === true);
+          } catch {
+            // Listener failures must never break native lifecycle handling.
+          }
+        });
+      })(),
+      PLUGIN_TIMEOUT_MS,
+    );
+    if (!result.ok) return () => {};
+    const listener = result.value;
+    return () => {
+      try {
+        void withTimeout(
+          Promise.resolve().then(() => listener.remove()),
+          PLUGIN_TIMEOUT_MS,
+        );
+      } catch {
+        // Ignore listener cleanup failures.
+      }
+    };
+  } catch {
+    return () => {};
+  }
+}
+
 /** Thin, best-effort haptic wrapper; never throws on web or native errors. */
 export async function triggerHaptic(type: HapticType): Promise<void> {
   if (!isNativePlatform()) return;
@@ -214,12 +255,17 @@ export async function mirrorStateToPreferences(serialized: string): Promise<void
   }
 }
 
+export type PreferencesRestoreResult =
+  | { ok: true; value: string | null }
+  | { ok: false };
+
 /**
- * Reads the native Preferences backup. Callers must only restore when
- * localStorage is empty so localStorage remains authoritative.
+ * Detailed Preferences read used during startup so a timeout/plugin failure is
+ * distinguishable from an empty backup (callers must not overwrite the backup
+ * with INITIAL_STATE when the read itself failed).
  */
-export async function restoreStateFromPreferences(): Promise<string | null> {
-  if (!isNativePlatform()) return null;
+export async function restoreStateFromPreferencesDetailed(): Promise<PreferencesRestoreResult> {
+  if (!isNativePlatform()) return { ok: true, value: null };
 
   try {
     const result = await withTimeout(
@@ -230,9 +276,18 @@ export async function restoreStateFromPreferences(): Promise<string | null> {
       })(),
       PLUGIN_TIMEOUT_MS,
     );
-    if (!result.ok) return null;
-    return typeof result.value === 'string' ? result.value : null;
+    if (!result.ok) return { ok: false };
+    return { ok: true, value: typeof result.value === 'string' ? result.value : null };
   } catch {
-    return null;
+    return { ok: false };
   }
+}
+
+/**
+ * Reads the native Preferences backup. Callers must only restore when
+ * localStorage is empty so localStorage remains authoritative.
+ */
+export async function restoreStateFromPreferences(): Promise<string | null> {
+  const result = await restoreStateFromPreferencesDetailed();
+  return result.ok ? result.value : null;
 }
