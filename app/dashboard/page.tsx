@@ -34,7 +34,6 @@ import {
   validateImportedState,
 } from '@/lib/state';
 import {
-  initNativeShell,
   isNativePlatform,
   mirrorStateToPreferences,
   registerAndroidBackButton,
@@ -311,40 +310,50 @@ export default function AsetaApp() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Native shell init plus best-effort Preferences restore when localStorage is empty.
+  // Best-effort Preferences restore when localStorage is empty. The native
+  // shell itself boots from the root layout so it also runs on the landing page.
   useEffect(() => {
-    void initNativeShell();
     if (!isNativePlatform()) return;
-    // Hold localStorage writes until the Preferences read resolves so an empty
+    // Hold localStorage writes until the Preferences read settles so an empty
     // WebView cannot overwrite the backed-up state with INITIAL_STATE.
     nativeReadyRef.current = false;
     let cancelled = false;
     void (async () => {
-      let hasLocal = false;
       try {
-        hasLocal = localStorage.getItem(STORAGE_KEY) !== null;
-      } catch {
-        hasLocal = false;
-      }
-      if (!hasLocal) {
-        const raw = await restoreStateFromPreferences();
-        if (!cancelled && raw) {
-          try {
-            const validated = validateImportedState(JSON.parse(raw));
-            if (validated.ok) {
-              applyState(validated.state);
-              setUndoConsumed(false);
+        let hasLocal = false;
+        try {
+          hasLocal = localStorage.getItem(STORAGE_KEY) !== null;
+        } catch {
+          hasLocal = false;
+        }
+        if (!hasLocal) {
+          const raw = await restoreStateFromPreferences();
+          if (!cancelled && raw) {
+            try {
+              const validated = validateImportedState(JSON.parse(raw));
+              if (validated.ok) {
+                applyState(validated.state);
+                setUndoConsumed(false);
+              }
+            } catch {
+              // Corrupt backup payload — keep the initial state.
             }
-          } catch {
-            // Corrupt backup payload — keep the initial state.
           }
         }
-      }
-      if (cancelled) return;
-      nativeReadyRef.current = true;
-      const serialized = JSON.stringify(stateRef.current);
-      if (safeStorageSet(STORAGE_KEY, serialized)) {
-        void mirrorStateToPreferences(serialized);
+      } catch {
+        // Unexpected restore failures must never block localStorage writes.
+      } finally {
+        if (!cancelled) {
+          nativeReadyRef.current = true;
+          try {
+            const serialized = JSON.stringify(stateRef.current);
+            if (safeStorageSet(STORAGE_KEY, serialized)) {
+              void mirrorStateToPreferences(serialized);
+            }
+          } catch {
+            // Storage failures must never break the rendered dashboard.
+          }
+        }
       }
     })();
     return () => {

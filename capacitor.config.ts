@@ -16,7 +16,11 @@ const config: CapacitorConfig = {
     },
     SplashScreen: {
       backgroundColor: '#0F5C46',
-      launchAutoHide: false,
+      // Always auto-hide natively so a JS crash or slow bridge cannot leave the
+      // Android 12+ system splash on screen forever.
+      launchAutoHide: true,
+      launchShowDuration: 1500,
+      launchFadeOutDuration: 200,
     },
   },
 };

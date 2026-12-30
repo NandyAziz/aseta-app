@@ -2,6 +2,42 @@ import { Capacitor } from '@capacitor/core';
 
 export type HapticType = 'light' | 'success' | 'warning' | 'error';
 
+// Native bridge calls can hang on some WebView/plugin combinations. Bound every
+// call so startup and user actions never wait indefinitely.
+const PLUGIN_TIMEOUT_MS = 1500;
+const SPLASH_HIDE_TIMEOUT_MS = 1200;
+
+type TimeoutResult<T> = { ok: true; value: T } | { ok: false };
+
+/**
+ * Runs a promise with a timeout. Resolves to `{ ok: false }` on timeout or
+ * rejection and never throws, so callers can keep UI state consistent.
+ */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<TimeoutResult<T>> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve({ ok: false });
+    }, ms);
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ ok: true, value });
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ ok: false });
+      },
+    );
+  });
+}
+
 /**
  * True only inside a Capacitor native shell. Guarded for SSR, static export,
  * jsdom, and normal browsers.
@@ -26,25 +62,35 @@ export async function registerAndroidBackButton(
   if (!isNativePlatform()) return () => {};
 
   try {
-    const { App } = await import('@capacitor/app');
-    const listener = await App.addListener('backButton', () => {
-      let handled = false;
-      try {
-        handled = handler() === true;
-      } catch {
-        handled = false;
-      }
-      if (!handled) {
-        try {
-          void App.exitApp().catch(() => {});
-        } catch {
-          // Ignore exit failures (e.g. unsupported platform).
-        }
-      }
-    });
+    const result = await withTimeout(
+      (async () => {
+        const { App } = await import('@capacitor/app');
+        return App.addListener('backButton', () => {
+          let handled = false;
+          try {
+            handled = handler() === true;
+          } catch {
+            handled = false;
+          }
+          if (!handled) {
+            try {
+              void App.exitApp().catch(() => {});
+            } catch {
+              // Ignore exit failures (e.g. unsupported platform).
+            }
+          }
+        });
+      })(),
+      PLUGIN_TIMEOUT_MS,
+    );
+    if (!result.ok) return () => {};
+    const listener = result.value;
     return () => {
       try {
-        void listener.remove().catch(() => {});
+        void withTimeout(
+          Promise.resolve().then(() => listener.remove()),
+          PLUGIN_TIMEOUT_MS,
+        );
       } catch {
         // Ignore listener cleanup failures.
       }
@@ -59,16 +105,21 @@ export async function triggerHaptic(type: HapticType): Promise<void> {
   if (!isNativePlatform()) return;
 
   try {
-    const { Haptics, ImpactStyle, NotificationType } = await import('@capacitor/haptics');
-    if (type === 'light') {
-      await Haptics.impact({ style: ImpactStyle.Light });
-    } else if (type === 'success') {
-      await Haptics.notification({ type: NotificationType.Success });
-    } else if (type === 'warning') {
-      await Haptics.notification({ type: NotificationType.Warning });
-    } else {
-      await Haptics.notification({ type: NotificationType.Error });
-    }
+    await withTimeout(
+      (async () => {
+        const { Haptics, ImpactStyle, NotificationType } = await import('@capacitor/haptics');
+        if (type === 'light') {
+          await Haptics.impact({ style: ImpactStyle.Light });
+        } else if (type === 'success') {
+          await Haptics.notification({ type: NotificationType.Success });
+        } else if (type === 'warning') {
+          await Haptics.notification({ type: NotificationType.Warning });
+        } else {
+          await Haptics.notification({ type: NotificationType.Error });
+        }
+      })(),
+      PLUGIN_TIMEOUT_MS,
+    );
   } catch {
     // Haptics are optional niceties; never interrupt the UI on failure.
   }
@@ -85,51 +136,57 @@ export async function setNativeSystemBarsStyle(tone: 'light' | 'dark'): Promise<
   if (!isNativePlatform()) return;
 
   try {
-    const { SystemBars, SystemBarsStyle } = await import('@capacitor/core');
-    try {
-      await SystemBars.setStyle({
-        style: tone === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
-      });
-    } catch {
-      // Ignore unsupported system bar styling.
-    }
+    await withTimeout(
+      (async () => {
+        const { SystemBars, SystemBarsStyle } = await import('@capacitor/core');
+        await SystemBars.setStyle({
+          style: tone === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+        });
+      })(),
+      PLUGIN_TIMEOUT_MS,
+    );
   } catch {
-    // Ignore plugin import failures.
+    // Ignore plugin import or system bar styling failures.
   }
 }
 
 /**
  * Applies the light ASETA system-bar style and hides the native splash screen.
- * The splash is still hidden by a short safety timer if the first call fails so
- * the app can never remain stuck behind it.
+ * The splash hide runs independently of system-bar styling, is bounded by a
+ * timeout, and retries once via a short safety timer so the app can never
+ * remain stuck behind the native splash.
  */
 export async function initNativeShell(): Promise<void> {
   if (!isNativePlatform() || nativeShellStarted) return;
   nativeShellStarted = true;
 
-  await setNativeSystemBarsStyle('light');
+  // Fire-and-forget: a slow or hanging SystemBars bridge must not delay hide().
+  void setNativeSystemBarsStyle('light');
 
   try {
-    const { SplashScreen } = await import('@capacitor/splash-screen');
-    let done = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    const moduleResult = await withTimeout(
+      import('@capacitor/splash-screen'),
+      PLUGIN_TIMEOUT_MS,
+    );
+    if (!moduleResult.ok) return;
+    const { SplashScreen } = moduleResult.value;
+
+    let hidden = false;
     const hide = async () => {
-      if (done) return;
-      try {
-        await SplashScreen.hide();
-        done = true;
-        if (timer) {
-          clearTimeout(timer);
-          timer = null;
-        }
-      } catch {
-        // The safety timer will retry once.
-      }
+      if (hidden) return true;
+      const result = await withTimeout(
+        Promise.resolve().then(() => SplashScreen.hide()),
+        SPLASH_HIDE_TIMEOUT_MS,
+      );
+      if (result.ok) hidden = true;
+      return result.ok;
     };
-    timer = setTimeout(() => {
+
+    const safetyTimer = setTimeout(() => {
       void hide();
     }, 800);
-    await hide();
+    const firstAttempt = await hide();
+    if (firstAttempt) clearTimeout(safetyTimer);
   } catch {
     // Splash screen is optional; continue booting the web app.
   }
@@ -145,8 +202,13 @@ export async function mirrorStateToPreferences(serialized: string): Promise<void
   if (!isNativePlatform()) return;
 
   try {
-    const { Preferences } = await import('@capacitor/preferences');
-    await Preferences.set({ key: STATE_PREFERENCES_KEY, value: serialized });
+    await withTimeout(
+      (async () => {
+        const { Preferences } = await import('@capacitor/preferences');
+        await Preferences.set({ key: STATE_PREFERENCES_KEY, value: serialized });
+      })(),
+      PLUGIN_TIMEOUT_MS,
+    );
   } catch {
     // Backup mirroring is best-effort only.
   }
@@ -160,9 +222,16 @@ export async function restoreStateFromPreferences(): Promise<string | null> {
   if (!isNativePlatform()) return null;
 
   try {
-    const { Preferences } = await import('@capacitor/preferences');
-    const { value } = await Preferences.get({ key: STATE_PREFERENCES_KEY });
-    return typeof value === 'string' ? value : null;
+    const result = await withTimeout(
+      (async () => {
+        const { Preferences } = await import('@capacitor/preferences');
+        const { value } = await Preferences.get({ key: STATE_PREFERENCES_KEY });
+        return value;
+      })(),
+      PLUGIN_TIMEOUT_MS,
+    );
+    if (!result.ok) return null;
+    return typeof result.value === 'string' ? result.value : null;
   } catch {
     return null;
   }
