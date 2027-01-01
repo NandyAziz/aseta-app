@@ -65,7 +65,9 @@ export function LockedGoal({
   const progress = goal ? goalProgress(saved, goal.target) : null;
   const showingForm = formMode === 'create' || (formMode === 'edit' && goal !== null);
 
-  useModalA11y(warning !== null, () => setWarning(null), sheetRef);
+  useModalA11y(warning !== null, () => setWarning(null), sheetRef, {
+    disableInitialInputFocus: warning === 'pin',
+  });
 
   useEffect(() => {
     const ref = backHandlerRef;
@@ -455,6 +457,7 @@ export function LockedGoal({
               aria-modal="true"
               aria-labelledby="goal-warning-title"
               aria-describedby="goal-warning-desc"
+              tabIndex={-1}
               className="animate-sheet-up safe-bottom-sheet sheet-safe w-full max-w-[430px] rounded-t-3xl bg-surface px-5 pt-3"
             >
               <div aria-hidden className="mx-auto h-1 w-9 rounded-full bg-hairline-strong" />

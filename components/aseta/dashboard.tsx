@@ -13,7 +13,7 @@ import { HistoryView } from './history-view';
 import { EvolveView } from './evolve-view';
 import { SettingsView } from './settings-view';
 
-type Props = {
+export type DashboardProps = {
   /** Already guarded by `isMounted` in the parent — safe for hydration. */
   state: SavingsState;
   active: AsetaTab;
@@ -46,6 +46,8 @@ type Props = {
   onExportCsv: () => boolean;
   lockedGoalBackRef?: { current: (() => boolean) | null };
   settingsBackRef?: { current: (() => boolean) | null };
+  /** Web keeps the centred 430px frame; native fills the phone viewport edge to edge. */
+  variant?: 'web' | 'mobile';
 };
 
 /**
@@ -82,7 +84,8 @@ export function Dashboard({
   onExportCsv,
   lockedGoalBackRef,
   settingsBackRef,
-}: Props) {
+  variant = 'web',
+}: DashboardProps) {
   const reduceMotion = useReducedMotion();
   const mascot = getMascotLevel(state.totalXp);
   const remainingCap = Math.max(0, state.dailyCap - state.todaySavings);
@@ -94,12 +97,16 @@ export function Dashboard({
       : null;
   const showTabBar = active === 'home' || active === 'history' || active === 'evolve';
 
+  const isMobile = variant === 'mobile';
+
   return (
     <div className="min-h-dvh w-full bg-canvas text-ink">
       <div
-        className={`mx-auto flex min-h-dvh w-full max-w-[430px] flex-col overflow-x-clip bg-canvas sm:border-x sm:border-hairline ${
-          showTabBar ? 'safe-frame-tabbar' : 'safe-frame-plain'
-        }`}
+        className={`flex min-h-dvh w-full flex-col overflow-x-clip bg-canvas ${
+          isMobile
+            ? ''
+            : 'mx-auto max-w-[430px] sm:border-x sm:border-hairline'
+        } ${showTabBar ? 'safe-frame-tabbar' : 'safe-frame-plain'}`}
       >
         <TopNav
           streak={state.streak}
@@ -183,7 +190,7 @@ export function Dashboard({
             </p>
           </footer>
         </main>
-        <BottomTabBar active={active} onNavigate={onNavigate} />
+        <BottomTabBar active={active} onNavigate={onNavigate} fullBleed={isMobile} />
       </div>
     </div>
   );

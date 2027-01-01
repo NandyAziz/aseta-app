@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { Coffee, ShoppingBasket, Sparkles, TrendingUp, Utensils } from 'lucide-react';
 import { calculateRoundUp, splitGoldFund } from '@/utils/aseta';
 import { sanitizeAmountDraft } from '@/utils/amount';
@@ -34,26 +33,6 @@ const XP_PER_RUPIAH = 1;
 /** QRIS round-up always lands on a multiple of this. */
 const ROUND_UP_BASE = 5000;
 
-/** Figure that transitions smoothly every time its value changes. */
-function AnimatedNumber({ value, className }: { value: string; className?: string }) {
-  return (
-    <span className={`relative inline-block overflow-hidden align-bottom ${className ?? ''}`}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={value}
-          initial={{ y: '0.7em', opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          exit={{ y: '-0.7em', opacity: 0 }}
-          transition={{ duration: 0.28, ease: 'easeOut' }}
-          className="inline-block whitespace-nowrap tabular-nums"
-        >
-          {value}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
-
 /**
  * QRIS round-up simulation: the amount can be changed through the input or the
  * slider, then the round-up result and mascot XP update in real time.
@@ -78,11 +57,10 @@ export default function QrisRoundUpSimulator() {
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <section
-        aria-labelledby="judul-simulator"
-        className="mx-auto w-full max-w-[390px] overflow-hidden rounded-[26px] border border-hairline bg-surface"
-      >
+    <section
+      aria-labelledby="judul-simulator"
+      className="mx-auto w-full max-w-[390px] overflow-hidden rounded-[26px] border border-hairline bg-surface"
+    >
       {/* App-screen header */}
       <div className="flex items-center justify-between gap-2 border-b border-hairline px-4 py-3">
         <div className="min-w-0">
@@ -170,7 +148,7 @@ export default function QrisRoundUpSimulator() {
               </p>
             </div>
             <p className="shrink-0 text-xl font-semibold text-brand tabular-nums">
-              <AnimatedNumber value={`+${formatRp(roundUp)}`} />
+              +{formatRp(roundUp)}
             </p>
           </div>
 
@@ -185,7 +163,7 @@ export default function QrisRoundUpSimulator() {
               </p>
             </div>
             <p className="shrink-0 text-xl font-semibold text-gold-700 tabular-nums">
-              <AnimatedNumber value={`+${xpGain.toLocaleString('id-ID')} XP`} />
+              +{xpGain.toLocaleString('id-ID')} XP
             </p>
           </div>
 
@@ -194,7 +172,7 @@ export default function QrisRoundUpSimulator() {
               Total setelah dibulatkan
             </span>
             <span className="shrink-0 text-base font-semibold text-ink tabular-nums">
-              <AnimatedNumber value={formatRp(totalTarget)} />
+              {formatRp(totalTarget)}
             </span>
           </div>
         </div>
@@ -216,16 +194,15 @@ export default function QrisRoundUpSimulator() {
           <div className="mt-2 flex items-center justify-between gap-3 text-[11px] font-medium tabular-nums">
             <span className="flex items-center gap-1.5 text-gold-700">
               <span className="size-1.5 shrink-0 rounded-full bg-gold" aria-hidden />
-              <AnimatedNumber value={formatRp(goldShare)} />
+              {formatRp(goldShare)}
             </span>
             <span className="flex items-center gap-1.5 text-brand">
-              <AnimatedNumber value={formatRp(reksaShare)} />
+              {formatRp(reksaShare)}
               <span className="size-1.5 shrink-0 rounded-full bg-brand" aria-hidden />
             </span>
           </div>
         </div>
       </div>
-      </section>
-    </MotionConfig>
+    </section>
   );
 }

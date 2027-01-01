@@ -38,6 +38,8 @@ jobs:
         run: npm ci
 
       - name: Build static web export
+        env:
+          NEXT_PUBLIC_APP_TARGET: native
         run: npm run build
 
       - name: Sync Capacitor Android

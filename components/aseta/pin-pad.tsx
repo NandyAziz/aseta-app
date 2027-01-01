@@ -17,8 +17,9 @@ type Props = {
 
 /**
  * 6-digit simulated PIN pad: touch keypad, physical keyboard & Backspace,
- * hidden numeric input for mobile keyboards, and a synchronous ref lock so
- * the 6th digit can only trigger one verification.
+ * a hidden input kept free of the system keyboard (`inputMode="none"`) for
+ * accessibility/fill events, and a synchronous ref lock so the 6th digit can
+ * only trigger one verification.
  */
 export function PinPad({
   onSubmit,
@@ -32,7 +33,6 @@ export function PinPad({
   const [busy, setBusy] = useState(false);
   const pinRef = useRef('');
   const verifyingRef = useRef(false);
-  const inputRef = useRef<HTMLInputElement | null>(null);
   const onSubmitRef = useRef(onSubmit);
   const disabledRef = useRef(disabled);
   const wrongRef = useRef(wrongMessage);
@@ -43,10 +43,6 @@ export function PinPad({
     wrongRef.current = wrongMessage;
   }, [onSubmit, disabled, wrongMessage]);
 
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-
   const resetWithError = useCallback(() => {
     pinRef.current = '';
     setPin('');
@@ -55,7 +51,6 @@ export function PinPad({
     verifyingRef.current = false;
     setBusy(false);
     void triggerHaptic('error');
-    setTimeout(() => inputRef.current?.focus(), 0);
   }, []);
 
   const submit = useCallback(
@@ -112,8 +107,7 @@ export function PinPad({
   useEffect(() => {
     function handleGlobalKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      // The focused input handles its own keys; ignore to avoid double input.
-      if (event.target === inputRef.current) return;
+      // Single window-level source of truth for physical-keyboard PIN entry.
       if (/^\d$/.test(event.key)) {
         event.preventDefault();
         appendDigit(event.key);
@@ -153,13 +147,13 @@ export function PinPad({
       </p>
 
       <input
-        ref={inputRef}
         type="text"
-        inputMode="numeric"
+        inputMode="none"
         enterKeyHint="done"
         pattern="[0-9]*"
         autoComplete="one-time-code"
         aria-label="PIN 6 digit"
+        tabIndex={-1}
         value={pin}
         disabled={isLocked}
         onChange={event => {
@@ -168,15 +162,6 @@ export function PinPad({
             if (verifyingRef.current) return;
             setError('');
             updatePin(digits);
-          }
-        }}
-        onKeyDown={event => {
-          if (event.key === 'Backspace') {
-            event.preventDefault();
-            deleteDigit();
-          } else if (/^\d$/.test(event.key)) {
-            event.preventDefault();
-            appendDigit(event.key);
           }
         }}
         className="sr-only"

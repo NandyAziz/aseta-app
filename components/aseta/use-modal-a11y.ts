@@ -15,6 +15,14 @@ type SavedScrollStyles = {
   bodyPosition: string;
 };
 
+type ModalA11yOptions = {
+  /**
+   * Keep initial focus on the dialog container instead of the first focusable
+   * control. Used by PIN sheets so mobile keyboards do not open on mount.
+   */
+  disableInitialInputFocus?: boolean;
+};
+
 // Shared token-based scroll-lock state so overlapping sheets never unlock too
 // early and StrictMode's double mount/cleanup stays balanced.
 const activeLocks = new Set<symbol>();
@@ -56,15 +64,19 @@ function unlockBodyScroll(token: symbol): boolean {
 
 /**
  * Modal focus + scroll management: locks document scroll, focuses the first
- * control, closes on Escape, keeps Tab inside the dialog, and restores focus
- * safely even when the trigger element has already unmounted.
+ * control (or the dialog itself when requested), closes on Escape, keeps Tab
+ * inside the dialog, and restores focus safely even when the trigger element
+ * has already unmounted.
  */
 export function useModalA11y(
   open: boolean,
   onClose: () => void,
   ref: RefObject<HTMLElement | null>,
+  options: ModalA11yOptions = {},
 ) {
   const closeRef = useRef(onClose);
+  const disableInitialInputFocus = options.disableInitialInputFocus === true;
+
   useEffect(() => {
     closeRef.current = onClose;
   }, [onClose]);
@@ -80,11 +92,15 @@ export function useModalA11y(
       Array.from(dialog?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
         item => !item.hasAttribute('disabled') && item.getAttribute('aria-hidden') !== 'true',
       );
-    const initial = focusables()[0];
-    if (initial) {
-      initial.focus();
-    } else {
+    if (disableInitialInputFocus) {
       dialog?.focus?.();
+    } else {
+      const initial = focusables()[0];
+      if (initial) {
+        initial.focus();
+      } else {
+        dialog?.focus?.();
+      }
     }
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -95,13 +111,23 @@ export function useModalA11y(
       }
       if (event.key !== 'Tab') return;
       const items = focusables();
-      if (items.length === 0) return;
+      if (items.length === 0) {
+        event.preventDefault();
+        dialog?.focus?.();
+        return;
+      }
       const first = items[0];
       const last = items[items.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (!dialog?.contains(active) || active === dialog) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (event.shiftKey && active === first) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && active === last) {
         event.preventDefault();
         first.focus();
       }
@@ -125,5 +151,5 @@ export function useModalA11y(
         // Trigger may have unmounted or be hidden; focus restore is best-effort.
       }
     };
-  }, [open, ref]);
+  }, [open, ref, disableInitialInputFocus]);
 }

@@ -11,15 +11,18 @@ const TABS: { id: AsetaTab; label: string; icon: typeof Home; primary?: boolean 
   { id: 'evolve', label: 'Evolusi', icon: Sparkles },
 ];
 
-type Props = { active: AsetaTab; onNavigate: (tab: AsetaTab) => void };
+type Props = { active: AsetaTab; onNavigate: (tab: AsetaTab) => void; fullBleed?: boolean };
 
-export function BottomTabBar({ active, onNavigate }: Props) {
+export function BottomTabBar({ active, onNavigate, fullBleed = false }: Props) {
   // Focused sub-screens (Scan QRIS, Pengaturan) hide the bottom tab bar.
   if (active !== 'home' && active !== 'history' && active !== 'evolve') return null;
   return (
     <nav
       aria-label="Tab bawah"
-      className="safe-tabbar fixed inset-x-0 bottom-0 z-30 mx-auto w-full max-w-[430px] border-t border-hairline bg-surface md:hidden"
+      className={cn(
+        'safe-tabbar fixed inset-x-0 bottom-0 z-30 w-full border-t border-hairline bg-surface md:hidden',
+        fullBleed ? '' : 'mx-auto max-w-[430px]',
+      )}
     >
       <ul className="flex items-end justify-between px-2 pt-2">
         {TABS.map(({ id, label, icon: Icon, primary }) => {

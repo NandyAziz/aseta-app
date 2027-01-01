@@ -253,6 +253,7 @@ export function LiquidateSheet({
     <BottomSheet
       onClose={handleBack}
       label={step === 'success' ? 'Pencairan berhasil' : 'Pencairan aset portofolio'}
+      disableInitialInputFocus={step === 'pin'}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-1">

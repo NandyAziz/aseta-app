@@ -122,7 +122,7 @@ function PinManagerSheet({
           : 'Ulangi PIN 6 digit baru untuk konfirmasi.';
 
   return (
-    <BottomSheet onClose={onClose} label={title}>
+    <BottomSheet onClose={onClose} label={title} disableInitialInputFocus>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-ink">{title}</h2>

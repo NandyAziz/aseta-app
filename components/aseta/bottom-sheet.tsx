@@ -12,6 +12,8 @@ type Props = {
   children: ReactNode;
   /** Optional extra classes on the sheet surface. */
   className?: string;
+  /** Focus the dialog container initially instead of the first input (PIN sheets). */
+  disableInitialInputFocus?: boolean;
 };
 
 const SWIPE_THRESHOLD = 80;
@@ -27,9 +29,10 @@ export function BottomSheet({
   describedBy,
   children,
   className = '',
+  disableInitialInputFocus = false,
 }: Props) {
   const sheetRef = useRef<HTMLDivElement | null>(null);
-  useModalA11y(true, onClose, sheetRef);
+  useModalA11y(true, onClose, sheetRef, { disableInitialInputFocus });
 
   const swipe = useRef<{ pointerId: number; startY: number } | null>(null);
 

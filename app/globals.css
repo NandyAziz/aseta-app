@@ -318,7 +318,11 @@ input[type="range"]::-moz-range-thumb {
 
 /* Safe-area helpers shared by the web shell and Capacitor SystemBars CSS insets. */
 .safe-top {
-  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  /* Keep whichever inset is authoritative: Capacitor CSS vars or Chromium env(). */
+  padding-top: max(
+    var(--safe-area-inset-top, 0px),
+    env(safe-area-inset-top, 0px)
+  );
 }
 
 .safe-bottom-sheet {
